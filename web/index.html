@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>High Three Demo</title>
 <meta name="description" content="Interactive browser copy of the High Three Android app (HCI BLG 551E, Project 3). The camera feed is a recorded video with real MediaPipe hand landmarks.">
-<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="styles.css?v=20261210b">
 </head>
 <body>
 <div class="stage">
@@ -19,11 +19,12 @@
     <h1><b>///</b>High Three</h1>
     <p>An interactive copy of our Android app for the HCI BLG 551E Project 3 report. Click through it as you would on the phone. The demo flow is listed below.</p>
     <p>The <b>camera feed is a recorded video</b> of a real hand. The hand landmarks come from MediaPipe Hand Landmarker (the app's own model), run offline on every frame of that video. The page looks up the frame on screen, draws the overlay and computes the joint angles live with the app's own maths, ported to JavaScript. The <b>textile glove, patients and P-07's past sessions are sample data</b>.</p>
-    <p class="small">Flow: Devices › Textile glove › Pair (Right hand) › Later › Home › Start calibration › five poses (the pinch warns on the index finger) › Inspect › Retry index only › Results › Change patient P-12 › Save › Sessions. Also try Patients › P-07 › Compare, + Patient, and Track.</p>
+    <p class="small">Flow: Devices › Textile glove › Pair (Right hand) › Later › Home › Start calibration › five poses (the pinch warns on the index finger) › Inspect › Retry index only › Results › Change patient P-12 › Save › Sessions. Also try Patients › P-07 › Compare, + Patient, and Track. <b>Wearable demo:</b> Devices › Textile leg sleeve (or Home › Wearable demo) replays a real squat recorded with capacitive knee and hip sensors: calibrate with two poses, then compare the sensor with the camera and skin markers.</p>
     <button class="btn secondary" id="resetDemo">Reset demo</button>
   </aside>
 </div>
 <pre id="autotest"></pre>
-<script type="module" src="js/app.js"></script>
+<script type="importmap">{"imports":{"./js/app.js":"./js/app.js?v=20261210b","./js/feed.js":"./js/feed.js?v=20261210b","./js/handmath.js":"./js/handmath.js?v=20261210b","./js/squat.js":"./js/squat.js?v=20261210b","./js/autotest.js":"./js/autotest.js?v=20261210b"}}</script>
+<script type="module" src="js/app.js?v=20261210b"></script>
 </body>
 </html>
