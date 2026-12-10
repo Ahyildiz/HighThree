@@ -1,0 +1,19 @@
+High Three
+Copyright (c) 2026 High Three team (Ahmet Hakan Yıldız, Ahmed Alhammami, Yunus Karatepe)
+Licensed under the MIT License (see LICENSE), except for the third-party files listed below.
+
+Third-party files
+-----------------
+The following MediaPipe model files are redistributed unmodified from Google's MediaPipe project
+(https://ai.google.dev/edge/mediapipe) and are licensed under the Apache License, Version 2.0
+(https://www.apache.org/licenses/LICENSE-2.0):
+
+  app/src/main/assets/hand_landmarker.task
+  app/src/main/assets/pose_landmarker_full.task
+  app/src/main/assets/pose_landmarker_lite.task
+
+Copyright Google LLC. Unless required by applicable law or agreed to in writing, these files are distributed
+on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+
+The app also depends (via Gradle, not vendored) on com.google.mediapipe:tasks-vision, AndroidX, Jetpack Compose,
+CameraX and kotlinx.serialization, all under the Apache License, Version 2.0.

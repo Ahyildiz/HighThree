@@ -1,0 +1,4 @@
+# web_src tools: extract_landmarks.py (mediapipe, opencv-python); shots.py (websocket-client)
+mediapipe>=0.10.14
+opencv-python
+websocket-client

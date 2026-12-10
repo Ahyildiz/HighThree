@@ -1,0 +1,18 @@
+{
+  "_note": "Clip -> guided step mapping and the capture (hold) window [start, end) in seconds of each clip. Windows were picked from the precomputed MediaPipe landmarks (web_src/analyze.html): steadiest 1.5 s stretch in target range; for pinch_drift the stretch where the index channel moves. Swap clips by editing this file and re-running web_src/extract_landmarks.py.",
+  "fps": 30,
+  "leadSeconds": 1.0,
+  "stabilityDeg": { "thumb": 40, "default": 30 },
+  "steps": [
+    { "id": "open",   "clip": "open",        "start": 2.0, "end": 3.5 },
+    { "id": "fist",   "clip": "fist",        "start": 3.8, "end": 5.3 },
+    { "id": "half",   "clip": "half",        "start": 0.6, "end": 2.1 },
+    { "id": "pinch",  "clip": "pinch_drift", "start": 3.7, "end": 5.2 },
+    { "id": "reopen", "clip": "hold",        "start": 0.8, "end": 2.3 }
+  ],
+  "retry": {
+    "pinch": { "clip": "pinch_retry", "start": 4.2, "end": 5.7 }
+  },
+  "track": "sequence",
+  "spare": ["open_turn"]
+}

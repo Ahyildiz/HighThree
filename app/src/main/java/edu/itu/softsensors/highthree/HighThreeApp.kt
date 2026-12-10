@@ -1,0 +1,137 @@
+package edu.itu.softsensors.highthree
+
+import android.app.Application
+import android.os.SystemClock
+import edu.itu.softsensors.highthree.calib.GuidedSession
+import edu.itu.softsensors.highthree.calib.SeriesRecorder
+import edu.itu.softsensors.highthree.camera.CameraSession
+import edu.itu.softsensors.highthree.data.AngleSeries
+import edu.itu.softsensors.highthree.data.SessionKind
+import edu.itu.softsensors.highthree.data.Session
+import edu.itu.softsensors.highthree.data.SessionStore
+import edu.itu.softsensors.highthree.data.SettingsStore
+import edu.itu.softsensors.highthree.vision.AngleSnapshot
+import edu.itu.softsensors.highthree.vision.BodyPart
+import edu.itu.softsensors.highthree.vision.LandmarkEngine
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+
+/** Manual DI: one instance of each long-lived service. */
+class HighThreeApp : Application() {
+    lateinit var container: AppContainer; private set
+
+    override fun onCreate() {
+        super.onCreate()
+        container = AppContainer(this)
+    }
+}
+
+class AppContainer(app: Application) {
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    val settings = SettingsStore(app.filesDir)
+    val store = SessionStore(app.filesDir)
+    val engine = LandmarkEngine(app)
+    val camera = CameraSession(app, engine)
+    val hub = TrackingHub(engine, settings, scope)
+    val jointLog = LiveJointLogger(app, scope).also { hub.jointLog = it }
+    val cameraGranted = MutableStateFlow(false)
+
+    // ---- guided calibration (shared by the guided screens) ----
+    var guided: GuidedSession? = null; private set
+    private var guidedListener: ((AngleSnapshot) -> Unit)? = null
+    /** Patient chosen last time; preselected in Prepare / Results. */
+    val lastPatient = MutableStateFlow<String?>(null)
+
+    fun startGuided(part: BodyPart): GuidedSession {
+        stopGuided()
+        val g = GuidedSession(part) { SystemClock.elapsedRealtime() }
+        g.patientId = lastPatient.value
+        g.onZero = { z -> hub.setZero(part, z) }
+        g.onFist = { f -> hub.setFist(part, f) }
+        hub.override.value = part
+        val l: (AngleSnapshot) -> Unit = { g.onSnapshot(it) }
+        hub.addListener(l); guidedListener = l
+        guided = g
+        g.start()
+        return g
+    }
+
+    /** Stops feeding the protocol (keeps the result for Results / picker). */
+    fun stopGuided() {
+        guidedListener?.let { hub.removeListener(it) }
+        guidedListener = null
+        hub.override.value = null
+    }
+
+    fun saveGuided(): Session? {
+        val g = guided ?: return null
+        val pid = g.patientId ?: return null
+        val r = g.protocol.result()
+        val s = SessionStore.fromProtocol(
+            g.savedSessionId ?: store.newId(), pid, r, g.startedAt, g.recorder.export(), g.relNow(),
+            zeroOffsets = g.zero ?: hub.openFor(g.part),
+            fistValues = g.fist ?: hub.fistFor(g.part),
+        )
+        store.saveSession(s)
+        g.savedSessionId = s.id
+        lastPatient.value = pid
+        stopGuided()
+        return s
+    }
+
+    // ---- free recording ----
+    val recording = MutableStateFlow(false)
+    var recorder = SeriesRecorder(); private set
+    var recordPart: BodyPart? = null; private set
+    var recordStartedAt = 0L; private set
+    private var recordStartMono = 0L
+    var lastRecordingMs = 0L; private set
+    var pendingRecording: AngleSeries? = null; private set
+    private var recListener: ((AngleSnapshot) -> Unit)? = null
+
+    fun startRecording(part: BodyPart) {
+        stopRecording(keep = false)
+        recorder = SeriesRecorder()
+        recordPart = part
+        hub.override.value = part
+        recordStartedAt = System.currentTimeMillis()
+        recordStartMono = SystemClock.elapsedRealtime()
+        recorder.begin(recordStartMono)
+        val l: (AngleSnapshot) -> Unit = { s -> if (s.part == part) recorder.add(SystemClock.elapsedRealtime(), s.values) }
+        hub.addListener(l); recListener = l
+        recording.value = true
+    }
+
+    fun stopRecording(keep: Boolean = true) {
+        recListener?.let { hub.removeListener(it) }
+        recListener = null
+        if (recording.value) {
+            lastRecordingMs = SystemClock.elapsedRealtime() - recordStartMono
+            pendingRecording = if (keep) recorder.export() else null
+            hub.override.value = null
+        }
+        recording.value = false
+    }
+
+    fun saveRecording(patientId: String): Session? {
+        val series = pendingRecording ?: return null
+        val part = recordPart ?: return null
+        val s = Session(
+            id = store.newId(), patientId = patientId, bodyPart = part, kind = SessionKind.RECORDING,
+            startTime = recordStartedAt, durationMs = lastRecordingMs,
+            events = listOf(
+                edu.itu.softsensors.highthree.data.SessionEvent(0, "START", "Recording started (${part.label})"),
+                edu.itu.softsensors.highthree.data.SessionEvent(lastRecordingMs, "SAVED", "Saved for $patientId"),
+            ),
+            series = series,
+            zeroOffsets = hub.openFor(part),
+            fistValues = hub.fistFor(part),
+        )
+        store.saveSession(s)
+        pendingRecording = null
+        lastPatient.value = patientId
+        return s
+    }
+}

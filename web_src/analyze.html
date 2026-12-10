@@ -1,0 +1,32 @@
+<!doctype html><meta charset="utf-8"><pre id="out">running</pre>
+<script type="module">
+import { AngleProcessor, handFromFrame, Cal, channelsOf, FINGERS } from '../web/js/handmath.js';
+const clips = ['open','open_turn','fist','half','pinch_drift','pinch_retry','hold','sequence'];
+const L = [];
+const f0 = (x) => (x === undefined ? '  -' : x.toFixed(0).padStart(4));
+const store = {};
+for (const c of clips) {
+  const d = await (await fetch(`../web/landmarks/${c}.json`)).json();
+  const ap = new AngleProcessor();
+  const rows = [];
+  for (const fr of d.frames) { const h = handFromFrame(fr); const s = ap.process(h); rows.push(s); }
+  store[c] = rows;
+  L.push(`== ${c} n=${rows.length} side=${rows.find(Boolean)?.side}`);
+  for (let t = 0; t < rows.length; t += 8) {
+    const s = rows[t]; if (!s) { L.push(`${(t/30).toFixed(2)} none`); continue; }
+    const rc = channelsOf(s.rawValues);
+    L.push(`${(t/30).toFixed(2)} cal ${FINGERS.map(f=>f0(s.channels[f])).join('')} | raw ${FINGERS.map(f=>f0(rc[f])).join('')}`);
+  }
+  // sliding 1.5 s window: per-finger range of calibrated channel
+  const W = 45;
+  let best = null;
+  for (let i = 0; i + W <= rows.length; i += 3) {
+    const win = rows.slice(i, i + W).filter(Boolean);
+    const rng = FINGERS.map(f => { const v = win.map(s => s.channels[f]); return Math.max(...v) - Math.min(...v); });
+    const tot = rng.reduce((a,b)=>a+b,0);
+    L.push(`  win ${(i/30).toFixed(2)}-${((i+W)/30).toFixed(2)} range ${rng.map(x=>x.toFixed(1).padStart(5)).join('')}`);
+  }
+}
+document.getElementById('out').textContent = JSON.stringify(Object.fromEntries(Object.entries(store).map(([k, r]) => [k, r.map((x) => x && x.rawValues)])));
+document.title = 'DONE';
+</script>

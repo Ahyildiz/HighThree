@@ -1,0 +1,36 @@
+# Android / Gradle
+build/
+.gradle/
+.kotlin/
+.idea/
+*.iml
+local.properties
+captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+*.keystore
+*.jks
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# Logs / local output
+*.log
+*.err
+tools/.phone_port
+docs/data/remote/
+
+# OS / editors
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+
+# Keep the MediaPipe models and the web demo assets tracked
+!app/src/main/assets/*.task
+!web/**

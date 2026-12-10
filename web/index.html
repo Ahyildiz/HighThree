@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>High Three Demo</title>
+<meta name="description" content="Interactive browser copy of the High Three Android app (HCI BLG 551E, Project 3). The camera feed is a recorded video with real MediaPipe hand landmarks.">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="stage">
+  <div class="phone" aria-label="High Three app">
+    <div class="screen">
+      <div class="statusbar"><span id="clock">9:41</span><span>▴ ◔ ▮</span></div>
+      <div id="app"></div>
+    </div>
+  </div>
+  <aside class="caption">
+    <h1><b>///</b>High Three</h1>
+    <p>An interactive copy of our Android app for the HCI BLG 551E Project 3 report. Click through it as you would on the phone. The demo flow is listed below.</p>
+    <p>The <b>camera feed is a recorded video</b> of a real hand. The hand landmarks come from MediaPipe Hand Landmarker (the app's own model), run offline on every frame of that video. The page looks up the frame on screen, draws the overlay and computes the joint angles live with the app's own maths, ported to JavaScript. The <b>textile glove, patients and P-07's past sessions are sample data</b>.</p>
+    <p class="small">Flow: Devices › Textile glove › Pair (Right hand) › Later › Home › Start calibration › five poses (the pinch warns on the index finger) › Inspect › Retry index only › Results › Change patient P-12 › Save › Sessions. Also try Patients › P-07 › Compare, + Patient, and Track.</p>
+    <button class="btn secondary" id="resetDemo">Reset demo</button>
+  </aside>
+</div>
+<pre id="autotest"></pre>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
