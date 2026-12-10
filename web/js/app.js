@@ -54,11 +54,13 @@ const f0 = (v) => (v === undefined || v === null || Number.isNaN(v) ? '—' : `$
 // ---------------------------------------------------------------- protocol (calib/PoseProtocol.kt, hand)
 const ANY = [0, 140];
 const STEPS = [
-  { id: 'open', name: 'Open hand', cue: 'Spread all five fingers', t: { thumb: [0, 30], index: [0, 25], middle: [0, 25], ring: [0, 25], pinky: [0, 25] } },
+  // Open/reopen: a flat hand reads slightly negative (hyperextension) and an index can sit near 29°;
+  // an open hand cannot be "too open", and the fist still starts at 55°.
+  { id: 'open', name: 'Open hand', cue: 'Spread all five fingers', t: { thumb: [-25, 40], index: [-25, 35], middle: [-25, 35], ring: [-25, 35], pinky: [-25, 35] } },
   { id: 'fist', name: 'Fist', cue: 'Close the hand, keep wrist still', t: { thumb: [15, 90], index: [55, 130], middle: [55, 130], ring: [55, 130], pinky: [55, 130] } },
   { id: 'half', name: 'Half bend', cue: 'Bend fingers to about 50%', t: { thumb: [0, 60], index: [22, 60], middle: [22, 60], ring: [22, 60], pinky: [22, 60] } },
   { id: 'pinch', name: 'Pinch', cue: 'Touch thumb and index', t: { thumb: [10, 70], index: [18, 75], middle: ANY, ring: ANY, pinky: ANY } },
-  { id: 'reopen', name: 'Final open-hand hold', cue: 'Open the hand again and hold still', t: { thumb: [0, 30], index: [0, 25], middle: [0, 25], ring: [0, 25], pinky: [0, 25] } },
+  { id: 'reopen', name: 'Final open-hand hold', cue: 'Open the hand again and hold still', t: { thumb: [-25, 40], index: [-25, 35], middle: [-25, 35], ring: [-25, 35], pinky: [-25, 35] } },
 ];
 // a target whose lower bound is 0 means "straight or more" — readings clamp at -10° (HandCalibration.CLAMP_MIN)
 const inTarget = (v, [lo, hi]) => (lo === 0 || v >= lo) && v <= hi;
