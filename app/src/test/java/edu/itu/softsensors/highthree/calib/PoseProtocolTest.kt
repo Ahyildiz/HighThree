@@ -32,6 +32,22 @@ class PoseProtocolTest {
         assertTrue(Protocols.forPart(BodyPart.FULL_BODY).isEmpty())
     }
 
+    @Test fun straightHandPassesOpenAndReopen() {
+        val steps = Protocols.forPart(BodyPart.HAND_R)
+        val straight = mapOf("thumb" to -8f, "index" to 29f, "middle" to -3f, "ring" to -8f, "pinky" to 2f)
+        for (id in listOf("open", "reopen")) {
+            val step = steps.first { it.id == id }
+            for (tg in step.targets) {
+                assertTrue("$id ${tg.channelId}", straight.getValue(tg.channelId) in tg)
+                assertTrue("$id ${tg.channelId} 55 must fail", 55f !in tg)
+            }
+        }
+        // the whole open step captures with those values
+        val p = PoseProtocol(BodyPart.HAND_R); t = 0; p.start(t)
+        feed(p, 1700, straight)
+        assertEquals(1, capturing(p).stepIndex)
+    }
+
     @Test fun holdCapturesAfterStableHold() {
         val p = PoseProtocol(BodyPart.HAND_R); t = 0; p.start(t)
         feed(p, 1000)

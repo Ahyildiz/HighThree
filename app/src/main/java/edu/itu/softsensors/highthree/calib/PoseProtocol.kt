@@ -18,11 +18,13 @@ object Protocols {
 
     fun forPart(part: BodyPart): List<PoseStep> = when {
         part.isHand -> listOf(
-            PoseStep("open", "Open hand", "Spread all five fingers", hand("thumb" to 0f..30f, "index" to 0f..25f, "middle" to 0f..25f, "ring" to 0f..25f, "pinky" to 0f..25f)),
+            // Open/reopen: a flat hand reads slightly negative (hyperextension) and an index can sit near 29°;
+            // an open hand cannot be "too open", and the fist still starts at 55°.
+            PoseStep("open", "Open hand", "Spread all five fingers", hand("thumb" to -25f..40f, "index" to -25f..35f, "middle" to -25f..35f, "ring" to -25f..35f, "pinky" to -25f..35f)),
             PoseStep("fist", "Fist", "Close the hand, keep wrist still", hand("thumb" to 15f..90f, "index" to 55f..130f, "middle" to 55f..130f, "ring" to 55f..130f, "pinky" to 55f..130f)),
             PoseStep("half", "Half bend", "Bend fingers to about 50%", hand("thumb" to 0f..60f, "index" to 22f..60f, "middle" to 22f..60f, "ring" to 22f..60f, "pinky" to 22f..60f)),
             PoseStep("pinch", "Pinch", "Touch thumb and index", hand("thumb" to 10f..70f, "index" to 18f..75f, "middle" to ANY, "ring" to ANY, "pinky" to ANY)),
-            PoseStep("reopen", "Reopen", "Open the hand again and hold", hand("thumb" to 0f..30f, "index" to 0f..25f, "middle" to 0f..25f, "ring" to 0f..25f, "pinky" to 0f..25f)),
+            PoseStep("reopen", "Reopen", "Open the hand again and hold", hand("thumb" to -25f..40f, "index" to -25f..35f, "middle" to -25f..35f, "ring" to -25f..35f, "pinky" to -25f..35f)),
         )
         part.isArm -> listOf(
             PoseStep("straight", "Arm straight", "Arm down by your side, elbow straight", listOf(Target("shoulder", 0f, 35f), Target("elbow", 0f, 25f), Target("wrist", 0f, 35f))),
