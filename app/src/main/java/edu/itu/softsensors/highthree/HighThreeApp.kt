@@ -47,6 +47,9 @@ class AppContainer(app: Application) {
     private var guidedListener: ((AngleSnapshot) -> Unit)? = null
     /** Patient chosen last time; preselected in Prepare / Results. */
     val lastPatient = MutableStateFlow<String?>(null)
+    /** Sessions › New session: part preselected in Prepare (consumed once), and the just-saved session to highlight. */
+    var preselectPart: BodyPart? = null
+    val highlightSession = MutableStateFlow<String?>(null)
 
     fun startGuided(part: BodyPart): GuidedSession {
         stopGuided()

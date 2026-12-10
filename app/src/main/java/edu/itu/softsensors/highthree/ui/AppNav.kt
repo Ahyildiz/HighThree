@@ -43,6 +43,9 @@ import edu.itu.softsensors.highthree.ui.screens.RecordScreen
 import edu.itu.softsensors.highthree.ui.screens.ResultsScreen
 import edu.itu.softsensors.highthree.ui.screens.SessionDetailScreen
 import edu.itu.softsensors.highthree.ui.screens.SessionsScreen
+import edu.itu.softsensors.highthree.ui.screens.NewSessionScreen
+import edu.itu.softsensors.highthree.data.NewSessionPlan
+import edu.itu.softsensors.highthree.data.NewSessionTarget
 import edu.itu.softsensors.highthree.ui.screens.SettingsScreen
 import edu.itu.softsensors.highthree.ui.screens.SquatCalibrateScreen
 import edu.itu.softsensors.highthree.ui.screens.SquatIntroScreen
@@ -63,7 +66,7 @@ object Routes {
     const val PICKER = "picker/{purpose}"
     const val PATIENT_ADD = "patient_add"; const val PATIENT = "patient/{id}"; const val COMPARE = "compare/{id}"
     const val SESSION = "session/{id}?saved={saved}"
-    const val RECORD = "record"
+    const val RECORD = "record"; const val NEW_SESSION = "sessions/new"
     const val SQUAT_INTRO = "squat/intro"; const val SQUAT_CALIB = "squat/calibrate"; const val SQUAT_WARNING = "squat/warning"; const val SQUAT_LIVE = "squat/live"
     fun session(id: String, saved: Boolean = false) = "session/$id?saved=$saved"
 }
@@ -77,6 +80,22 @@ private val TABS = listOf(
     @Suppress("DEPRECATION") Tab(Routes.SESSIONS, { it.sessions }, Icons.Filled.List),
     Tab(Routes.SETTINGS, { it.settings }, Icons.Filled.Settings),
 )
+
+/** True while the flow was started from Sessions › New session (its chooser is on the back stack). */
+fun NavHostController.inNewSession() = runCatching { getBackStackEntry(Routes.NEW_SESSION) }.isSuccess
+
+/** The tab a guided flow was started from: Track, or Sessions (New session). */
+private fun NavHostController.origin() =
+    if (runCatching { getBackStackEntry(Routes.TRACK) }.isSuccess) Routes.TRACK
+    else if (runCatching { getBackStackEntry(Routes.SESSIONS) }.isSuccess) Routes.SESSIONS else Routes.HOME
+
+private fun NavHostController.popToOrigin() { popBackStack(origin(), false) }
+
+/** Saved from Sessions › New session: highlight it, open it, Back returns to Sessions (new session on top). */
+private fun NavHostController.finishNewSession(c: edu.itu.softsensors.highthree.AppContainer, id: String) {
+    c.highlightSession.value = id
+    navigate(Routes.session(id, true)) { popUpTo(Routes.SESSIONS) }
+}
 
 private fun NavHostController.tab(route: String) = navigate(route) {
     popUpTo(Routes.HOME) { saveState = true }
@@ -121,7 +140,19 @@ fun AppNav(startTab: String? = null) {
                 }
                 composable(Routes.TRACK) { TrackScreen(onGuided = { nav.navigate(Routes.PREPARE) }, onRecord = { nav.navigate(Routes.RECORD) }, onWearableDemo = { nav.navigate(Routes.SQUAT_INTRO) }) }
                 composable(Routes.PATIENTS) { PatientsScreen(onPatient = { nav.navigate("patient/$it") }, onAdd = { nav.navigate(Routes.PATIENT_ADD) }) }
-                composable(Routes.SESSIONS) { SessionsScreen(onSession = { nav.navigate(Routes.session(it)) }) }
+                composable(Routes.SESSIONS) { SessionsScreen(onSession = { nav.navigate(Routes.session(it)) }, onNewSession = { nav.navigate(Routes.NEW_SESSION) }) }
+                composable(Routes.NEW_SESSION) {
+                    NewSessionScreen(
+                        onBack = { nav.popBackStack() },
+                        onChangePatient = { nav.navigate("picker/new_session") },
+                        onStart = { choice ->
+                            when (val t = NewSessionPlan.target(choice)) {
+                                is NewSessionTarget.Guided -> { c.preselectPart = t.part; nav.navigate(Routes.PREPARE) }
+                                NewSessionTarget.Squat -> nav.navigate(Routes.SQUAT_INTRO)
+                            }
+                        },
+                    )
+                }
                 composable(Routes.SETTINGS) { SettingsScreen(onWearable = { nav.navigate(Routes.UNDER_DEV) }) }
                 composable(Routes.UNDER_DEV) { UnderDevelopmentScreen(onBack = { nav.popBackStack() }) }
 
@@ -145,7 +176,7 @@ fun AppNav(startTab: String? = null) {
                     CameraAccessContent(part, onBack = { nav.popBackStack() })
                 }
                 composable(Routes.POSE) {
-                    val g = c.guided ?: return@composable LaunchedEffect(Unit) { nav.popBackStack(Routes.TRACK, false) }
+                    val g = c.guided ?: return@composable LaunchedEffect(Unit) { nav.popToOrigin() }
                     PoseScreen(
                         g,
                         onBack = { c.stopGuided(); nav.popBackStack(Routes.PREPARE, false) },
@@ -154,7 +185,7 @@ fun AppNav(startTab: String? = null) {
                     )
                 }
                 composable(Routes.WARNING) {
-                    val g = c.guided ?: return@composable LaunchedEffect(Unit) { nav.popBackStack(Routes.TRACK, false) }
+                    val g = c.guided ?: return@composable LaunchedEffect(Unit) { nav.popToOrigin() }
                     WarningScreen(
                         g,
                         onBack = { c.stopGuided(); nav.popBackStack(Routes.PREPARE, false) },
@@ -164,17 +195,20 @@ fun AppNav(startTab: String? = null) {
                     )
                 }
                 composable(Routes.WARNING_DETAIL) {
-                    val g = c.guided ?: return@composable LaunchedEffect(Unit) { nav.popBackStack(Routes.TRACK, false) }
+                    val g = c.guided ?: return@composable LaunchedEffect(Unit) { nav.popToOrigin() }
                     WarningDetailScreen(g, onBack = { nav.popBackStack() }, onRetry = { g.retry(); nav.popBackStack(Routes.POSE, false) })
                 }
                 composable(Routes.RESULTS) {
-                    val g = c.guided ?: return@composable LaunchedEffect(Unit) { nav.popBackStack(Routes.TRACK, false) }
+                    val g = c.guided ?: return@composable LaunchedEffect(Unit) { nav.popToOrigin() }
                     ResultsScreen(
                         g,
-                        onBack = { nav.popBackStack(Routes.TRACK, false) },
+                        onBack = { nav.popToOrigin() },
                         onChangePatient = { nav.navigate("picker/guided_change") },
-                        onSave = { nav.navigate("picker/guided_save") },
-                        onRedo = { nav.navigate(Routes.PREPARE) { popUpTo(Routes.TRACK) } },
+                        onSave = {
+                            val saved = if (nav.inNewSession() && g.patientId != null) c.saveGuided() else null
+                            if (saved != null) nav.finishNewSession(c, saved.id) else nav.navigate("picker/guided_save")
+                        },
+                        onRedo = { val o = if (nav.inNewSession()) Routes.NEW_SESSION else nav.origin(); c.preselectPart = g.part; nav.navigate(Routes.PREPARE) { popUpTo(o) } },
                     )
                 }
                 composable(Routes.PICKER, arguments = listOf(navArgument("purpose") { type = NavType.StringType })) { e ->
@@ -196,11 +230,12 @@ fun AppNav(startTab: String? = null) {
                                 "guided_save" -> {
                                     g?.patientId = pid
                                     val saved = c.saveGuided()
-                                    if (saved != null) nav.navigate(Routes.session(saved.id, true)) { popUpTo(Routes.TRACK) } else nav.popBackStack()
+                                    if (saved != null && nav.inNewSession()) nav.finishNewSession(c, saved.id)
+                                    else if (saved != null) nav.navigate(Routes.session(saved.id, true)) { popUpTo(Routes.TRACK) } else nav.popBackStack()
                                 }
                                 "squat_save" -> {
                                     val saved = c.squat.save(pid)
-                                    if (saved != null) { c.lastPatient.value = pid; nav.navigate(Routes.session(saved.id, true)) { popUpTo(Routes.SQUAT_INTRO) { inclusive = true } } } else nav.popBackStack()
+                                    if (saved != null && nav.inNewSession()) { c.lastPatient.value = pid; nav.finishNewSession(c, saved.id) } else if (saved != null) { c.lastPatient.value = pid; nav.navigate(Routes.session(saved.id, true)) { popUpTo(Routes.SQUAT_INTRO) { inclusive = true } } } else nav.popBackStack()
                                 }
                                 "record_save" -> {
                                     val saved = c.saveRecording(pid)
@@ -259,7 +294,11 @@ fun AppNav(startTab: String? = null) {
                 composable(Routes.SQUAT_LIVE) {
                     SquatLiveScreen(
                         onBack = { nav.popBackStack(Routes.SQUAT_INTRO, false) },
-                        onSave = { nav.navigate("picker/squat_save") },
+                        onSave = {
+                            val pid = c.lastPatient.value
+                            val saved = if (nav.inNewSession() && pid != null) c.squat.save(pid) else null
+                            if (saved != null) nav.finishNewSession(c, saved.id) else nav.navigate("picker/squat_save")
+                        },
                         onAgain = { c.squat.start(); nav.navigate(Routes.SQUAT_CALIB) { popUpTo(Routes.SQUAT_INTRO) } },
                     )
                 }

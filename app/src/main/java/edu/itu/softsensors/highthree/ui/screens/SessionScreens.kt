@@ -28,7 +28,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import edu.itu.softsensors.highthree.LocalContainer
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.MenuAnchorType
+import androidx.compose.material3.OutlinedTextField
 import edu.itu.softsensors.highthree.data.AngleSeries
+import edu.itu.softsensors.highthree.data.MeasureChoice
+import edu.itu.softsensors.highthree.data.NewSessionPlan
 import edu.itu.softsensors.highthree.data.SessionKind
 import edu.itu.softsensors.highthree.ui.LocalLang
 import edu.itu.softsensors.highthree.ui.LocalStrings
@@ -49,26 +59,82 @@ import edu.itu.softsensors.highthree.vision.BodyPart
 import kotlinx.coroutines.delay
 
 @Composable
-fun SessionsScreen(onSession: (String) -> Unit) {
+fun SessionsScreen(onSession: (String) -> Unit, onNewSession: () -> Unit) {
     val c = LocalContainer.current
     val s = LocalStrings.current
     val lang = LocalLang.current
     val data by c.store.data.collectAsStateWithLifecycle()
-    val list = data.sessions.sortedByDescending { it.startTime }
+    val highlight by c.highlightSession.collectAsStateWithLifecycle()
+    val list = NewSessionPlan.ordered(data.sessions, highlight)
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         TabHeader(s.sessions)
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            PrimaryButton("+ " + s.newSession, onNewSession, Modifier.fillMaxWidth())
             if (list.isEmpty()) {
-                HtCard {
-                    Text("No sessions yet", style = MaterialTheme.typography.titleLarge)
-                    Text("Use Track › Guided calibration or Record, then save for a patient.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
+                Text(s.noSessionsYet, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 4.dp))
             } else HtCard {
                 list.forEachIndexed { i, ss ->
                     if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
-                    ShortcutRow(sessionTitle(ss, lang), fmtDate(ss.startTime) + " · " + fmtClock(ss.durationMs)) { onSession(ss.id) }
+                    val isNew = ss.id == highlight
+                    Box(if (isNew) Modifier.background(Accent.copy(alpha = 0.10f), RoundedCornerShape(10.dp)).padding(horizontal = 8.dp) else Modifier) {
+                        ShortcutRow(
+                            (if (isNew) "● " else "") + sessionTitle(ss, lang),
+                            ss.patientId + " · " + fmtDate(ss.startTime) + " · " + fmtClock(ss.durationMs),
+                        ) { onSession(ss.id) }
+                    }
                 }
             }
+            Spacer(Modifier.height(12.dp))
+        }
+    }
+}
+
+/** Sessions › "+ New session" chooser: patient + what to measure, then Start reuses the existing flows. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+fun NewSessionScreen(onBack: () -> Unit, onChangePatient: () -> Unit, onStart: (MeasureChoice) -> Unit) {
+    val c = LocalContainer.current
+    val s = LocalStrings.current
+    val lang = LocalLang.current
+    val data by c.store.data.collectAsStateWithLifecycle()
+    val last by c.lastPatient.collectAsStateWithLifecycle()
+    val patient = NewSessionPlan.defaultPatient(last, data.patients, data.sessions)
+    LaunchedEffect(patient) { if (patient != null && last != patient) c.lastPatient.value = patient }
+    var choice by remember { mutableStateOf(NewSessionPlan.defaultChoice(c.settings.state.value.selectedPart)) }
+    var expanded by remember { mutableStateOf(false) }
+    fun label(m: MeasureChoice) = if (lang == edu.itu.softsensors.highthree.data.Lang.TR) m.labelTr else m.label
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        BackBar(onBack, s.newSession)
+        Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            HtCard(onClick = onChangePatient) {
+                Eyebrow(s.patient)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(patient ?: s.selectPatient, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                    Text(s.changePatient + " ›", color = Accent, style = MaterialTheme.typography.labelLarge)
+                }
+            }
+            HtCard {
+                Eyebrow(s.whatToMeasure)
+                Spacer(Modifier.height(8.dp))
+                ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }, modifier = Modifier.fillMaxWidth()) {
+                    OutlinedTextField(
+                        value = label(choice), onValueChange = {}, readOnly = true, singleLine = true,
+                        label = { Text(s.whatToMeasure) },
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+                        modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable),
+                    )
+                    ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                        NewSessionPlan.CHOICES.forEach { m ->
+                            DropdownMenuItem(
+                                text = { Text(label(m), color = if (m == choice) Accent else MaterialTheme.colorScheme.onSurface) },
+                                onClick = { choice = m; expanded = false },
+                                contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
+                            )
+                        }
+                    }
+                }
+            }
+            PrimaryButton(s.start, { onStart(choice) }, Modifier.fillMaxWidth(), enabled = patient != null)
             Spacer(Modifier.height(12.dp))
         }
     }

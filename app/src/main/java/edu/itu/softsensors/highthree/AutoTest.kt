@@ -56,6 +56,7 @@ class AutoTest(private val context: Context, private val c: AppContainer) {
         }
 
         section("squat") { squatSection() }
+        section("new_session") { newSessionSection() }
 
         var im: ImageModeLandmarkers? = null
         section("model_load_ms") {
@@ -279,6 +280,41 @@ class AutoTest(private val context: Context, private val c: AppContainer) {
         val pass = f.sensor.values.all { it.r >= 0.85f }
         log("squat timings: calibration %d ms for %d samples (%.3f ms/sample), stats %d ms, section %d ms -> %s".format(
             calMs, fed, calMs.toFloat() / fed, fitMs, SystemClock.elapsedRealtime() - t0, if (pass) "PASS (r >= 0.85 both joints)" else "CHECK (r < 0.85)"))
+    }
+
+    /**
+     * Sessions › New session › Hand R › Start. The camera flow can't be driven headless, so this checks
+     * the chooser's logic and routing (default patient, Hand R -> guided Prepare with HAND_R preselected) and that the
+     * guided session it starts belongs to the chosen patient. Nothing is saved; previous state is restored.
+     */
+    private fun newSessionSection() {
+        val t0 = System.nanoTime()
+        val d = c.store.data.value
+        val keepLast = c.lastPatient.value
+        val pid = edu.itu.softsensors.highthree.data.NewSessionPlan.defaultPatient(keepLast, d.patients, d.sessions)
+        val choices = edu.itu.softsensors.highthree.data.NewSessionPlan.CHOICES
+        val choice = edu.itu.softsensors.highthree.data.MeasureChoice.HAND_R
+        val target = edu.itu.softsensors.highthree.data.NewSessionPlan.target(choice)
+        val routeOk = target == edu.itu.softsensors.highthree.data.NewSessionTarget.Guided(BodyPart.HAND_R)
+        val squatOk = edu.itu.softsensors.highthree.data.NewSessionPlan.target(edu.itu.softsensors.highthree.data.MeasureChoice.SQUAT) ==
+            edu.itu.softsensors.highthree.data.NewSessionTarget.Squat
+        val tChooser = (System.nanoTime() - t0) / 1e6
+        var guidedOk = false
+        val tg = System.nanoTime()
+        if (pid != null) {
+            c.lastPatient.value = pid
+            val g = c.startGuided(BodyPart.HAND_R)
+            guidedOk = g.patientId == pid && g.part == BodyPart.HAND_R && edu.itu.softsensors.highthree.calib.Protocols.forPart(g.part).size == 5
+            c.stopGuided()
+            c.lastPatient.value = keepLast
+        }
+        val tGuided = (System.nanoTime() - tg) / 1e6
+        val top = d.sessions.maxByOrNull { it.startTime }?.id
+        val orderOk = top == null || edu.itu.softsensors.highthree.data.NewSessionPlan.ordered(d.sessions, top).first().id == top
+        val pass = routeOk && squatOk && orderOk && (pid == null || guidedOk)
+        log("new_session chooser: %d choices, patient=%s, Hand R -> %s, Squat -> %s; guided start owner=%s (5 poses %s); list top ok=%s; chooser %.2f ms, guided start %.1f ms -> %s".format(
+            choices.size, pid ?: "none", if (routeOk) "guided Prepare(HAND_R)" else "WRONG $target", if (squatOk) "squat intro" else "WRONG",
+            if (pid == null) "skipped (no patients)" else pid, if (guidedOk) "ok" else "FAIL", orderOk, tChooser, tGuided, if (pass) "PASS" else "FAIL"))
     }
 
     /** Per-finger channels (untared, and tared with the stored zero) for every hand in [f]. */

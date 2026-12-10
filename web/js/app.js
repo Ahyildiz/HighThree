@@ -24,7 +24,9 @@ const STR = {
     legSleeve: 'Textile leg sleeve · 2 sensors · recorded', standUpright: 'Stand upright', deepSquat: 'Deep squat',
     kneeSensor: 'Knee sensor', hipSensor: 'Hip sensor', knee: 'Knee', hip: 'Hip',
     sensorCalibrated: 'Sensor (calibrated)', cameraMp: 'Camera (MediaPipe)', referenceMarkers: 'Reference (markers)',
-    play: 'Play', pause: 'Pause', saveSession: 'Save session', retrySquat: 'Retry deep squat', startOver: 'Start over', squatSession: 'Squat · textile sensors' },
+    play: 'Play', pause: 'Pause', saveSession: 'Save session', retrySquat: 'Retry deep squat', startOver: 'Start over', squatSession: 'Squat · textile sensors',
+    newSession: 'New session', noSessionsYet: 'No sessions yet', patient: 'Patient', whatToMeasure: 'What to measure', addPatientFirst: 'Add a patient first',
+    nsHandL: 'Hand L · guided 5 poses', nsHandR: 'Hand R · guided 5 poses', nsSquat: 'Squat · textile leg sleeve' },
   TR: { home: 'Ana sayfa', track: 'Takip', patients: 'Hastalar', sessions: 'Seanslar', settings: 'Ayarlar', back: 'Geri',
     tracking: 'Takip ediliyor', notInView: 'Görüş dışında', exercises: 'Egzersizler', guidedCalibration: 'Rehberli kalibrasyon',
     cameraAccess: 'Kamera erişimi', allowCamera: 'Kameraya izin ver', underDevelopment: 'Geliştirme aşamasında',
@@ -39,7 +41,9 @@ const STR = {
     legSleeve: 'Tekstil bacak kılıfı · 2 sensör · kayıt', standUpright: 'Dik dur', deepSquat: 'Derin çömelme',
     kneeSensor: 'Diz sensörü', hipSensor: 'Kalça sensörü', knee: 'Diz', hip: 'Kalça',
     sensorCalibrated: 'Sensör (kalibre)', cameraMp: 'Kamera (MediaPipe)', referenceMarkers: 'Referans (işaretçiler)',
-    play: 'Oynat', pause: 'Duraklat', saveSession: 'Seansı kaydet', retrySquat: 'Derin çömelmeyi tekrarla', startOver: 'Baştan başla', squatSession: 'Çömelme · tekstil sensörler' },
+    play: 'Oynat', pause: 'Duraklat', saveSession: 'Seansı kaydet', retrySquat: 'Derin çömelmeyi tekrarla', startOver: 'Baştan başla', squatSession: 'Çömelme · tekstil sensörler',
+    newSession: 'Yeni seans', noSessionsYet: 'Henüz seans yok', patient: 'Hasta', whatToMeasure: 'Ne ölçülecek', addPatientFirst: 'Önce bir hasta ekleyin',
+    nsHandL: 'Sol el · rehberli 5 poz', nsHandR: 'Sağ el · rehberli 5 poz', nsSquat: 'Çömelme · tekstil bacak kılıfı' },
 };
 const s = () => STR[store.lang] || STR.EN;
 const FLABEL = { thumb: 'thumb', index: 'index', middle: 'middle', ring: 'ring', pinky: 'little' };   // glove channel names
@@ -551,14 +555,49 @@ function sessionTitle(ss) {
   const kind = ss.kind === 'CALIBRATION' ? `Calibration ${ss.passed}/${ss.total}` : `${ss.title} ${ss.reps}/${ss.repsTarget}`;
   return `${ss.patientId} · ${partName(ss.side)} · ${kind}`;
 }
+// ---- Sessions › "+ New session": patient + what to measure -> the existing flows
+let NS_HL = null;   // id of the session just saved from New session (shown first, highlighted)
+const NS_CHOICES = () => [['HAND_L', s().nsHandL], ['HAND_R', s().nsHandR], ['SQUAT', s().nsSquat]];
+export function nsDefaultPatient() {
+  const ids = new Set(store.patients.map((x) => x.id));
+  if (store.lastPatient && ids.has(store.lastPatient)) return store.lastPatient;
+  const newest = [...store.sessions].sort((a, b) => b.startTime - a.startTime).find((x) => ids.has(x.patientId));
+  return newest ? newest.patientId : (store.patients[0]?.id || null);
+}
+export function sessionsOrdered(hl = NS_HL) {
+  const list = [...store.sessions].sort((a, b) => b.startTime - a.startTime);
+  const i = list.findIndex((x) => x.id === hl);
+  if (i > 0) list.unshift(list.splice(i, 1)[0]);
+  return list;
+}
+const inNewSession = () => nav.stack.some((x) => x.name === 'newSession');
+function finishNewSession(ss) {
+  NS_HL = ss.id; G = null;
+  nav.stack = [{ name: 'home', p: {} }, { name: 'sessions', p: {} }, { name: 'session', p: { id: ss.id, saved: true } }];
+  render(); toast(`Saved for ${ss.patientId}`);
+}
 SCREENS.sessions = {
   html() {
-    const list = [...store.sessions].sort((a, b) => b.startTime - a.startTime);
+    const list = sessionsOrdered();
     return tabHeader(s().sessions) + `<div class="col">
-      ${list.length ? card(list.map((ss) => shortcut(sessionTitle(ss), `${fmtDate(ss.startTime)} · ${fmtClock(ss.durationMs)} · ${ss.device}${ss.sample ? ' · sample' : ''}`, 'go', `data-v="session" data-id="${ss.id}" data-test="session-row"`)).join(''))
-        : card(`<div class="h-lg">No sessions yet</div><div class="b-md">Run a calibration from Home and save it for a patient.</div>`)}
+      ${btn(`+ ${s().newSession}`, 'go', 'primary', 'data-v="newSession" data-test="new-session"')}
+      ${list.length ? card(list.map((ss) => `<div class="${ss.id === NS_HL ? 'nshl' : ''}"${ss.id === NS_HL ? ' data-test="session-new"' : ''}>` + shortcut((ss.id === NS_HL ? '● ' : '') + sessionTitle(ss), `${fmtDate(ss.startTime)} · ${fmtClock(ss.durationMs)} · ${ss.device}${ss.sample ? ' · sample' : ''}`, 'go', `data-v="session" data-id="${ss.id}" data-test="session-row"`) + '</div>').join(''))
+        : `<div class="b-lg" data-test="no-sessions">${esc(s().noSessionsYet)}</div>`}
     </div>`;
   },
+};
+SCREENS.newSession = {
+  html(p) {
+    const pid = nsDefaultPatient();
+    if (pid && store.lastPatient !== pid) { store.lastPatient = pid; save(); }
+    p.what = p.what || 'HAND_R';
+    return backBar(s().newSession) + `<div class="col">
+      ${card(`${eyebrow(s().patient)}<div style="display:flex;align-items:center"><div class="h-lg" style="flex:1" data-test="ns-patient">${esc(pid || s().addPatientFirst)}</div><span class="acc t-md">${s().changePatient} ›</span></div>`, 'data-act="go" data-v="picker" data-purpose="newSession"')}
+      ${card(`${eyebrow(s().whatToMeasure)}<div class="field mt8"><label for="nsWhat">${esc(s().whatToMeasure)}</label><div class="inp"><select id="nsWhat" data-test="ns-what">${NS_CHOICES().map(([v, l]) => `<option value="${v}"${v === p.what ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></div></div>`)}
+      ${btn(s().start, 'nsStart', 'primary', `data-test="ns-start"${pid ? '' : ' disabled'}`)}
+    </div>`;
+  },
+  mount(el, p) { el.querySelector('#nsWhat')?.addEventListener('change', (e) => { p.what = e.target.value; }); },
 };
 
 SCREENS.session = {
@@ -929,14 +968,26 @@ const ACTIONS = {
     const w = G.warning; ev('SKIPPED', `${cap1(FLABEL[w.ch])} skipped (pose ${w.stepIdx + 1})`, w.ch); G.warning = null; G.retry = null;
     if (G.stepIdx + 1 < STEPS.length) { G.stepIdx++; popToPose('pose'); } else { ev('DONE', 'All poses done'); G.done = true; G.durationMs = Date.now() - G.startWall; popToPose('results'); }
   },
-  saveCal: () => { const ss = saveGuided(); G = null; nav.reset('home'); nav.stack.push({ name: 'session', p: { id: ss.id, saved: true } }); render(); toast(`Saved for ${ss.patientId}`); },
-  calAgain: () => { G = { side: G?.side || 'RIGHT' }; nav.reset('home'); nav.go('prepare'); },
+  nsStart: () => {
+    const p = nav.top.p; const pid = nsDefaultPatient(); if (!pid) return;
+    const what = root.querySelector('#nsWhat')?.value || p.what || 'HAND_R'; p.what = what;
+    store.lastPatient = pid; save();
+    if (what === 'SQUAT') { nav.go('squatIntro'); return; }
+    G = { side: what === 'HAND_L' ? 'LEFT' : 'RIGHT' }; nav.go('prepare');
+  },
+  saveCal: () => { if (inNewSession() && (G?.patientId || store.lastPatient)) { finishNewSession(saveGuided()); return; } const ss = saveGuided(); G = null; nav.reset('home'); nav.stack.push({ name: 'session', p: { id: ss.id, saved: true } }); render(); toast(`Saved for ${ss.patientId}`); },
+  calAgain: () => {
+    G = { side: G?.side || 'RIGHT' };
+    if (inNewSession()) { while (nav.top.name !== 'newSession') nav.stack.pop(); } else nav.stack = [{ name: 'home', p: {} }];
+    nav.go('prepare');
+  },
   pickPatient: (d) => { nav.top.p.sel = d.v; render(); },
   confirmPatient: () => {
     const { purpose, sel } = nav.top.p;
     if (!sel) return;
     store.lastPatient = sel; save();
     if (purpose === 'squatSave') {
+      if (inNewSession()) { finishNewSession(saveSquat(sel)); return; }
       const ss = saveSquat(sel); nav.reset('home'); nav.stack.push({ name: 'session', p: { id: ss.id, saved: true } }); render(); toast(`Saved for ${sel}`);
       return;
     }
@@ -968,7 +1019,7 @@ const ACTIONS = {
     const f = SCREENS.squatLive.feed; if (!f) return;
     f.toggle(); const b = root.querySelector('#sqPlay'); if (b) b.textContent = f.paused ? `▶ ${s().play}` : `❚❚ ${s().pause}`;
   },
-  squatSave: () => nav.go('picker', { purpose: 'squatSave' }),
+  squatSave: () => { if (inNewSession() && store.lastPatient) { finishNewSession(saveSquat(store.lastPatient)); return; } nav.go('picker', { purpose: 'squatSave' }); },
   squatAgain: () => { squatStart(); nav.replace('squatCal'); },
 };
 root.addEventListener('click', (e) => {

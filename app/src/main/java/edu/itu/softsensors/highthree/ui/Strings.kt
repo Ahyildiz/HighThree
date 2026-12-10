@@ -52,6 +52,10 @@ data class Strings(
     val updateDownloadFailed: String = "Download failed — try again",
     val updateChecksum: String = "Download was damaged (checksum) — try again",
     val version: String = "Version",
+    // ---- Sessions › New session
+    val newSession: String = "New session", val noSessionsYet: String = "No sessions yet",
+    val patient: String = "Patient", val whatToMeasure: String = "What to measure",
+    val selectPatient: String = "Add a patient first",
 ) {
     fun part(p: BodyPart, lang: Lang) = if (lang == Lang.TR) p.labelTr else p.label
 
@@ -114,6 +118,9 @@ data class Strings(
             updateDownloadFailed = "İndirme başarısız — tekrar deneyin",
             updateChecksum = "İndirilen dosya bozuk (sağlama) — tekrar deneyin",
             version = "Sürüm",
+            newSession = "Yeni seans", noSessionsYet = "Henüz seans yok",
+            patient = "Hasta", whatToMeasure = "Ne ölçülecek",
+            selectPatient = "Önce bir hasta ekleyin",
         )
         fun of(lang: Lang) = if (lang == Lang.TR) TR else EN
     }

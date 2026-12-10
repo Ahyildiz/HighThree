@@ -152,6 +152,49 @@ async function tourFlow() {
 }
 
 /** Home -> Devices -> Textile glove (Forget if paired) -> Pair <side> -> Later -> Home. */
+/** Sessions › + New session: empty state, chooser (patient + what to measure), Hand R guided flow saved for the chosen
+ *  patient without a picker, back to Sessions with it on top + highlighted; Squat routes to the squat intro. */
+async function newSessionFlow() {
+  let t = performance.now();
+  const st = internals.store;
+  const keep = st.sessions; st.sessions = [];
+  await tap('[data-act="tab"][data-v="sessions"]'); await waitScreen('sessions');
+  check(!!q('[data-test="new-session"]') && text('[data-test="no-sessions"]') === 'No sessions yet', 'Sessions empty state: "+ New session" button + "No sessions yet"');
+  st.sessions = keep;
+  await tap('[data-act="tab"][data-v="home"]'); await tap('[data-act="tab"][data-v="sessions"]'); await waitScreen('sessions');
+  check(q('.col > button')?.dataset.test === 'new-session' && /\+ New session/.test(text('[data-test="new-session"]')), '"+ New session" is the first element above the list');
+  await tap('[data-test="new-session"]'); await waitScreen('newSession');
+  const opts = [...document.querySelectorAll('#app #nsWhat option')].map((o) => o.value).join(',');
+  check(opts === 'HAND_L,HAND_R,SQUAT' && /^P-\d\d$/.test(text('[data-test="ns-patient"]')), `chooser: patient ${text('[data-test="ns-patient"]')} (last used), measure ${opts}`);
+  await tap('[data-act="go"][data-v="picker"]'); await waitScreen('picker');
+  await tap('[data-act="pickPatient"][data-v="P-21"]'); await tap('[data-act="confirmPatient"]'); await waitScreen('newSession');
+  check(text('[data-test="ns-patient"]') === 'P-21', 'chooser: patient changed to P-21');
+  await shot('19_new_session');
+  log(`flow 6N-a (chooser) ${Math.round(performance.now() - t)} ms`);
+  // Squat -> the existing wearable demo intro
+  q('#nsWhat').value = 'SQUAT'; q('#nsWhat').dispatchEvent(new Event('change'));
+  await tap('[data-test="ns-start"]'); await waitScreen('squatIntro');
+  check(true, 'New session › Squat · textile leg sleeve -> squat intro');
+  await tap('[data-act="back"]'); await waitScreen('newSession');
+  // Hand R -> guided prepare -> poses -> results -> save (no picker) -> session -> Sessions
+  t = performance.now();
+  q('#nsWhat').value = 'HAND_R'; q('#nsWhat').dispatchEvent(new Event('change'));
+  await tap('[data-test="ns-start"]'); await waitScreen('prepare');
+  check(text('[data-test="prep-patient"]') === 'P-21' && !!q('.chip.sel[data-v="RIGHT"]'), 'New session › Hand R › Start -> Prepare (P-21, right hand)');
+  await tap('[data-act="prepStart"]');
+  await waitFor(() => screen() === 'camera' || screen() === 'pose', 'camera or pose screen');
+  if (screen() === 'camera') await tap('[data-act="allowCam"]');
+  await poseLoop(false);
+  check(text('[data-test="results-patient"]') === 'P-21', 'Results: owner is the chosen patient P-21');
+  await tap('[data-act="saveCal"]'); await waitScreen('session');
+  check(text('[data-test="session-patient"]') === 'P-21' && nav.stack.map((x) => x.name).join('>') === 'home>sessions>session', 'saved without a picker, opened, Back leads to Sessions');
+  const id = nav.top.p.id;
+  await tap('[data-act="back"]'); await waitScreen('sessions');
+  const top = q('[data-test="session-row"]');
+  check(top?.dataset.id === id && !!q('.nshl [data-test="session-row"]') && /^● P-21 · Hand R · Calibration 5\/5/.test(text('[data-test="session-row"]')), `Sessions: new session on top, highlighted "${text('[data-test="session-row"]').slice(0, 50)}"`);
+  log(`flow 6N-b (new session › Hand R guided › save) ${Math.round(performance.now() - t)} ms`);
+}
+
 async function pairGlove(side) {
   await tap('[data-act="go"][data-v="devices"]'); await waitScreen('devices');
   await tap('[data-test="glove"]'); await waitScreen('glove');
@@ -344,6 +387,9 @@ export async function run() {
 
     // ---- 6. wearable demo · squat
     await squatFlow();
+
+    // ---- 6N. Sessions › + New session
+    await newSessionFlow();
 
     // ---- 7. track: fps over 5 s
     await tap('[data-act="tab"][data-v="track"]'); await waitScreen('track');

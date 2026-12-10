@@ -84,6 +84,7 @@ fun PrepareScreen(onBack: () -> Unit, onStart: (BodyPart) -> Unit, onChangePatie
     val settings by c.settings.state.collectAsStateWithLifecycle()
     val patient by c.lastPatient.collectAsStateWithLifecycle()
     val initial = remember {
+        c.preselectPart?.let { c.preselectPart = null; return@remember it }
         val sel = settings.selectedPart
         val eff = if (sel == BodyPart.AUTO || sel == BodyPart.FULL_BODY) PartVisibility.resolveAuto(c.engine.frames.value) else sel
         eff?.takeIf { it in BodyPart.CONCRETE } ?: BodyPart.HAND_R
