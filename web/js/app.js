@@ -322,6 +322,7 @@ SCREENS.devices = {
     return backBar(s().devices) + `<div class="col">
       ${card(`${eyebrow('Wearables')}` +
         shortcut('Textile glove', d.paired ? `Connected · ${sideName(d.side)} · 5 flex sensors` : '5 textile flex sensors · not paired', 'go', 'data-v="glove" data-test="glove"') +
+        shortcut('Textile leg sleeve', 'Capacitive knee & hip sensors · recorded squat', 'go', 'data-v="squatIntro" data-test="sleeve"') +
         shortcut('Insole', s().underDevelopment, 'go', 'data-v="underdev"'))}
       ${card(`${eyebrow('Camera')}<div class="t-md mt4">Phone camera</div><div class="b-md">Hand, arm and leg tracking with MediaPipe. In this demo the feed is a recorded video.</div>`)}
     </div>`;
@@ -986,6 +987,7 @@ boot.ready = (async () => {
   boot.clips = names;
   boot.squatMs = await Squat.loadSquat();
   render();
+  import('./tour.js').then((m) => m.init());   // guided wearable tour (side-panel button, ?tour=squat)
 })().catch((e) => { root.innerHTML = `<div class="content"><div class="col" style="padding-top:40px"><div class="h-lg err">Could not load the demo data</div><div class="b-md">${esc(e.message)}. Serve the folder over HTTP (python -m http.server) rather than opening the file directly.</div></div></div>`; throw e; });
 
 export const internals = {

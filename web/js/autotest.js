@@ -122,6 +122,35 @@ async function squatFlow() {
   await tap('[data-act="tab"][data-v="home"]'); await waitScreen('home');
 }
 
+/** Guided tour: button in the side panel, full run reaches the saved squat session for P-18, Stop ends a second run. */
+async function tourFlow() {
+  const T = await import('./tour.js');
+  const full = new URLSearchParams(location.search).get('tourfull') === '1';
+  const b = document.getElementById('tourBtn');
+  check(!!b && !!b.closest('aside.caption') && /Wearable demo — Textile knee & hip sensors/.test(b.textContent) && /Textile leg sleeve · 2 sensors · recorded/.test(b.textContent), 'tour button in the side panel (two lines)');
+  const p = T.start({ fast: !full });
+  await waitFor(() => b.disabled && !document.getElementById('tourStop').hidden && !!document.querySelector('.screen .tour-finger'), 'tour running (button disabled, Stop shown, finger)', 3000);
+  check(true, 'tour running: button disabled, Stop link shown, finger cursor in the phone');
+  const r = await p;
+  log(`tour (${full ? 'normal' : 'test'} speed): ${r.timings.map((x) => `${x.step} ${x.ms} ms`).join(' · ')} · total ${r.totalMs} ms`);
+  check(r.ok, `tour finished${r.error ? ` (${r.error})` : ''}`);
+  const ss = internals.store.sessions.find((x) => x.id === r.sessionId);
+  check(!!ss && ss.patientId === 'P-18' && ss.kind === 'SQUAT' && ss.title === 'Squat · textile sensors', 'tour saved a new "Squat · textile sensors" session for P-18');
+  check(screen() === 'session' && r.reopened && nav.top.p.id === r.sessionId, 'tour ends on the reopened squat session (from Sessions)');
+  check(Math.abs(r.scrubbedTo - internals.Squat.SQ.knee_deg_video.reduce((bi, v, i, a) => (v > a[bi] ? i : bi), 0)) <= 1, `tour scrubbed to the deepest squat (index ${r.scrubbedTo})`);
+  check(!b.disabled && !document.querySelector('.screen .tour-layer'), 'after the tour: button enabled, cursor gone');
+  // Stop: start again, stop mid-way, UI stays where it is
+  const p2 = T.start({ fast: true });
+  await waitFor(() => screen() === 'squatIntro' || screen() === 'squatCal', 'second tour reaches the squat intro', 8000);
+  const at = screen();
+  document.getElementById('tourStop').click();
+  const r2 = await p2;
+  await sleep(300);
+  check(r2.stopped && !T.tour.running && !b.disabled && document.getElementById('tourStop').hidden && !document.querySelector('.screen .tour-layer') && screen() === at, `Stop ends the tour at once and leaves the UI on ${at}`);
+  for (let i = 0; i < 4 && screen() !== 'home'; i++) { await tap('[data-act="back"]'); await sleep(60); }
+  await waitScreen('home');
+}
+
 export async function run() {
   try {
     await boot.ready;
@@ -287,6 +316,9 @@ export async function run() {
     await tap('[data-test="squat-link"]'); await waitScreen('squatIntro');
     check(true, 'Track › Leg R shows "See it with a real textile sensor" -> squat intro');
     await tap('[data-act="back"]'); await waitScreen('track');
+
+    // ---- 8. guided wearable tour (side-panel button; test speed unless &tourfull=1)
+    await tourFlow();
   } catch (e) {
     fails.push(String(e && e.message || e));
     log(`ERROR ${e && e.stack || e}`);
