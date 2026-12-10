@@ -41,6 +41,17 @@ data class Strings(
     val saveSession: String = "Save session", val retrySquat: String = "Retry deep squat", val startOver: String = "Start over",
     val squatSession: String = "Squat · textile sensors",
     val steady: String = "steady", val captured: String = "Captured",
+    // ---- self-update
+    val checkForUpdates: String = "Check for updates", val checking: String = "Checking…",
+    val upToDate: String = "Up to date · %s", val updateAvailable: String = "Update %s available",
+    val install: String = "Install", val downloading: String = "Downloading %d%%",
+    val openingInstaller: String = "Opening the installer…",
+    val allowInstalls: String = "Allow installs from High Three, then come back — the update continues.",
+    val updateOffline: String = "Could not reach the update server",
+    val updateInvalid: String = "Update information is unreadable",
+    val updateDownloadFailed: String = "Download failed — try again",
+    val updateChecksum: String = "Download was damaged (checksum) — try again",
+    val version: String = "Version",
 ) {
     fun part(p: BodyPart, lang: Lang) = if (lang == Lang.TR) p.labelTr else p.label
 
@@ -93,6 +104,16 @@ data class Strings(
             saveSession = "Seansı kaydet", retrySquat = "Derin çömelmeyi tekrarla", startOver = "Baştan başla",
             squatSession = "Çömelme · tekstil sensörler",
             steady = "sabit", captured = "Alındı",
+            checkForUpdates = "Güncellemeleri denetle", checking = "Denetleniyor…",
+            upToDate = "Güncel · %s", updateAvailable = "%s güncellemesi var",
+            install = "Yükle", downloading = "İndiriliyor %d%%",
+            openingInstaller = "Yükleyici açılıyor…",
+            allowInstalls = "High Three'den yüklemeye izin verin, sonra geri dönün — güncelleme devam eder.",
+            updateOffline = "Güncelleme sunucusuna ulaşılamadı",
+            updateInvalid = "Güncelleme bilgisi okunamadı",
+            updateDownloadFailed = "İndirme başarısız — tekrar deneyin",
+            updateChecksum = "İndirilen dosya bozuk (sağlama) — tekrar deneyin",
+            version = "Sürüm",
         )
         fun of(lang: Lang) = if (lang == Lang.TR) TR else EN
     }

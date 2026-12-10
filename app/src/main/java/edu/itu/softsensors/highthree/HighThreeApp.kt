@@ -39,6 +39,8 @@ class AppContainer(app: Application) {
     val cameraGranted = MutableStateFlow(false)
     /** Wearable demo · Squat (recorded textile-sensor squat). */
     val squat = SquatDemo(app, store)
+    /** Self-update from our server; checked once per launch in the background. */
+    val updates = edu.itu.softsensors.highthree.update.UpdateInstaller(app, scope).also { it.checkOnStartup() }
 
     // ---- guided calibration (shared by the guided screens) ----
     var guided: GuidedSession? = null; private set

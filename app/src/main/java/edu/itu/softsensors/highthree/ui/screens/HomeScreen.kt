@@ -55,6 +55,7 @@ fun HomeScreen(onTrack: () -> Unit, onSessions: () -> Unit, onPatients: () -> Un
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         TabHeader(s.home)
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            UpdateBanner()
             HtCard(onClick = onTrack) {
                 Eyebrow(s.activeBodyPart)
                 Spacer(Modifier.height(6.dp))

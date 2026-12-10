@@ -113,6 +113,11 @@ class MainActivity : ComponentActivity() {
         if (container.cameraGranted.value) bindCamera()
     }
 
+    override fun onResume() {
+        super.onResume()
+        container.updates.onResume() // continue a self-update after "Allow from this source"
+    }
+
     override fun onStop() {
         super.onStop()
         container.engine.markStopped() // CameraX pauses with the lifecycle; Home must not show a stale "Tracking"

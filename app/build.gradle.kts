@@ -1,9 +1,13 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
     id("org.jetbrains.kotlin.plugin.serialization")
 }
+
+val versionProps = Properties().apply { rootProject.file("version.properties").inputStream().use { load(it) } }
 
 android {
     namespace = "edu.itu.softsensors.highthree"
@@ -17,8 +21,9 @@ android {
             // 64-bit ARM phones only: keeps the APK small; all arm64 libs are 16 KB aligned
             abiFilters += listOf("arm64-v8a")
         }
-        versionCode = 1
-        versionName = "0.1.0"
+        // version.properties is bumped by tools/release_app.ps1
+        versionCode = versionProps.getProperty("code").trim().toInt()
+        versionName = versionProps.getProperty("name").trim()
     }
 
     buildTypes {
@@ -35,6 +40,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
     androidResources {
         // keep .task model files uncompressed so MediaPipe can memory-map them; the squat clip is played via openFd

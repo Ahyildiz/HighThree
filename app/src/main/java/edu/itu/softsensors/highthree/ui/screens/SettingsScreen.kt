@@ -68,7 +68,7 @@ fun SettingsScreen(onWearable: () -> Unit) {
             HtCard {
                 Eyebrow(s.handCalibration)
                 Text(s.handCalibrationHint, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                // one compact row per hand; the card wraps its content (the old full-width Reset
+                // One compact row per hand; the card wraps its content (the old full-width Reset
                 // button squeezed the text column to zero width, which showed as a tall empty box)
                 var anyCalibrated = false
                 for (hp in listOf(edu.itu.softsensors.highthree.vision.BodyPart.HAND_L, edu.itu.softsensors.highthree.vision.BodyPart.HAND_R)) {
@@ -114,8 +114,9 @@ fun SettingsScreen(onWearable: () -> Unit) {
             HtCard {
                 ShortcutRow("Wearable settings", "Glove / insole configuration — " + s.underDevelopment, onWearable)
             }
+            HtCard { UpdateSettingsRow() }
             Text(
-                "High Three Tracker 0.1 · MediaPipe pose + hand landmarkers · no data leaves the phone",
+                "High Three Tracker ${c.updates.currentName} · MediaPipe pose + hand landmarkers · no data leaves the phone",
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(bottom = 16.dp),
             )
