@@ -18,15 +18,22 @@ data class HandResult(
      * this gives the chirality of the [world] geometry, which fixes the palm-normal sign for MCP flexion.
      */
     val imageMirrored: Boolean = false,
+    /**
+     * Chirality of [world] taken straight from MediaPipe's raw label ("Right" -> true), set by the live/self-test
+     * conversion. The world points follow MediaPipe's own label, so this never changes when [side] is corrected for
+     * the camera facing, the user's Swap override or the handedness smoother. Null = derive from
+     * [side] + [imageMirrored] (synthetic test frames, recorded fixtures).
+     */
+    val geometryRight: Boolean? = null,
 ) {
     /**
      * Whether the [world] points, in MediaPipe's axes (x/y along the image MediaPipe saw, z away from the camera), form
      * a right-handed hand. Measured on the phone (docs/data/live_joints_flat_fist.csv, left hand, palm to the
      * front camera, un-mirrored buffer): MediaPipe's world landmarks follow its selfie-convention label, i.e. they are
-     * the MIRROR image of the anatomical hand when the input is not mirrored (and anatomical when it is). An earlier
-     * version of this rule had this inverted, which made every fist MCP read about -45°.
+     * the MIRROR image of the anatomical hand when the input is not mirrored (and anatomical when it is). The
+     * An earlier rule had this inverted, which made every fist MCP read about -45°.
      */
-    val rightHandedGeometry: Boolean get() = (side == Side.RIGHT) == imageMirrored
+    val rightHandedGeometry: Boolean get() = geometryRight ?: ((side == Side.RIGHT) == imageMirrored)
 }
 
 /**

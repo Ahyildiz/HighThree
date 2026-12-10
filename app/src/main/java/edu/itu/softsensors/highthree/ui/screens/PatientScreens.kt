@@ -172,6 +172,8 @@ fun sessionTitle(ss: Session, lang: edu.itu.softsensors.highthree.data.Lang): St
         SessionKind.CALIBRATION -> "Calibration ${ss.passed}/${ss.total}"
         SessionKind.SQUAT_SENSOR -> if (lang == edu.itu.softsensors.highthree.data.Lang.TR) edu.itu.softsensors.highthree.ui.Strings.TR.squatSession else edu.itu.softsensors.highthree.ui.Strings.EN.squatSession
         SessionKind.RECORDING -> "Recording"
+        SessionKind.FREE_MOVEMENT -> ss.title?.takeUnless { lang == edu.itu.softsensors.highthree.data.Lang.TR && it == edu.itu.softsensors.highthree.data.FreeMovement.DEFAULT_TITLE }
+            ?: edu.itu.softsensors.highthree.ui.Strings.of(lang).freeMovement
     }
     val part = if (lang == edu.itu.softsensors.highthree.data.Lang.TR) ss.bodyPart.labelTr else ss.bodyPart.label
     return "${ss.patientId} · $part · $kind"

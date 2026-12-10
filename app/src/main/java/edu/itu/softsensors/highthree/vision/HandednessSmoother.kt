@@ -118,5 +118,19 @@ class HandednessSmoother(
             val s = if (mediapipeLabel.equals("Left", ignoreCase = true)) Side.LEFT else Side.RIGHT
             return if (imageMirrored) s else opposite(s)
         }
+
+        /**
+         * Live camera rule. Measured on the OnePlus: FRONT camera (palm toward the phone,
+         * recording of a left hand) -> MediaPipe's label is the opposite hand, swap it; BACK camera (phone above the
+         * desk, user report 2026-12-10) -> the label is already the anatomical hand, keep it. [swapOverride] is the
+         * user's "L/R wrong? Swap" field fallback (AppSettings.swapHands) and flips the result.
+         */
+        fun liveSide(mediapipeLabel: String?, frontCamera: Boolean, swapOverride: Boolean = false): Side {
+            val s = anatomicalSide(mediapipeLabel, imageMirrored = !frontCamera)
+            return if (swapOverride) opposite(s) else s
+        }
+
+        /** World-landmark chirality: follows MediaPipe's raw label, whatever side is finally shown. */
+        fun geometryRight(mediapipeLabel: String?): Boolean = !mediapipeLabel.equals("Left", ignoreCase = true)
     }
 }

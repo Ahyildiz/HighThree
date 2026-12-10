@@ -26,7 +26,10 @@ const STR = {
     sensorCalibrated: 'Sensor (calibrated)', cameraMp: 'Camera (MediaPipe)', referenceMarkers: 'Reference (markers)',
     play: 'Play', pause: 'Pause', saveSession: 'Save session', retrySquat: 'Retry deep squat', startOver: 'Start over', squatSession: 'Squat · textile sensors',
     newSession: 'New session', noSessionsYet: 'No sessions yet', patient: 'Patient', whatToMeasure: 'What to measure', addPatientFirst: 'Add a patient first',
-    nsHandL: 'Hand L · guided 5 poses', nsHandR: 'Hand R · guided 5 poses', nsSquat: 'Squat · textile leg sleeve' },
+    nsHandL: 'Hand L · guided 5 poses', nsHandR: 'Hand R · guided 5 poses', nsSquat: 'Squat · textile leg sleeve',
+    type: 'Type', freeMovement: 'Free movement', bodyPart: 'Body part', movementName: 'Movement name (optional)', movementHint: 'e.g. Reach to shelf',
+    stop: 'Stop', mark: 'Mark', save: 'Save', discard: 'Discard', summary: 'Summary', duration: 'Duration', marks: 'Marks', rangeOfMotion: 'Range of motion',
+    freeHint: 'Let the patient move freely. Start records every finger angle; Mark adds a moment to the timeline.', auto: 'Auto' },
   TR: { home: 'Ana sayfa', track: 'Takip', patients: 'Hastalar', sessions: 'Seanslar', settings: 'Ayarlar', back: 'Geri',
     tracking: 'Takip ediliyor', notInView: 'Görüş dışında', exercises: 'Egzersizler', guidedCalibration: 'Rehberli kalibrasyon',
     cameraAccess: 'Kamera erişimi', allowCamera: 'Kameraya izin ver', underDevelopment: 'Geliştirme aşamasında',
@@ -43,7 +46,10 @@ const STR = {
     sensorCalibrated: 'Sensör (kalibre)', cameraMp: 'Kamera (MediaPipe)', referenceMarkers: 'Referans (işaretçiler)',
     play: 'Oynat', pause: 'Duraklat', saveSession: 'Seansı kaydet', retrySquat: 'Derin çömelmeyi tekrarla', startOver: 'Baştan başla', squatSession: 'Çömelme · tekstil sensörler',
     newSession: 'Yeni seans', noSessionsYet: 'Henüz seans yok', patient: 'Hasta', whatToMeasure: 'Ne ölçülecek', addPatientFirst: 'Önce bir hasta ekleyin',
-    nsHandL: 'Sol el · rehberli 5 poz', nsHandR: 'Sağ el · rehberli 5 poz', nsSquat: 'Çömelme · tekstil bacak kılıfı' },
+    nsHandL: 'Sol el · rehberli 5 poz', nsHandR: 'Sağ el · rehberli 5 poz', nsSquat: 'Çömelme · tekstil bacak kılıfı',
+    type: 'Tür', freeMovement: 'Serbest hareket', bodyPart: 'Vücut bölgesi', movementName: 'Hareket adı (isteğe bağlı)', movementHint: 'örn. Rafa uzanma',
+    stop: 'Durdur', mark: 'İşaretle', save: 'Kaydet', discard: 'Vazgeç', summary: 'Özet', duration: 'Süre', marks: 'İşaretler', rangeOfMotion: 'Hareket açıklığı',
+    freeHint: 'Hasta serbestçe hareket etsin. Başla tüm parmak açılarını kaydeder; İşaretle zaman çizelgesine bir an ekler.', auto: 'Otomatik' },
 };
 const s = () => STR[store.lang] || STR.EN;
 const FLABEL = { thumb: 'thumb', index: 'index', middle: 'middle', ring: 'ring', pinky: 'little' };   // glove channel names
@@ -552,6 +558,7 @@ SCREENS.picker = {
 
 function sessionTitle(ss) {
   if (ss.kind === 'SQUAT') return `${ss.patientId} · ${legName()} · ${s().squatSession}`;
+  if (ss.kind === 'FREE') return `${ss.patientId} · ${partName(ss.side)} · ${freeTitleShown(ss.title)}`;
   const kind = ss.kind === 'CALIBRATION' ? `Calibration ${ss.passed}/${ss.total}` : `${ss.title} ${ss.reps}/${ss.repsTarget}`;
   return `${ss.patientId} · ${partName(ss.side)} · ${kind}`;
 }
@@ -590,14 +597,109 @@ SCREENS.newSession = {
   html(p) {
     const pid = nsDefaultPatient();
     if (pid && store.lastPatient !== pid) { store.lastPatient = pid; save(); }
-    p.what = p.what || 'HAND_R';
+    p.what = p.what || 'HAND_R'; p.type = p.type || 'GUIDED'; p.part = p.part || 'AUTO'; p.name = p.name || '';
+    const free = p.type === 'FREE';
     return backBar(s().newSession) + `<div class="col">
       ${card(`${eyebrow(s().patient)}<div style="display:flex;align-items:center"><div class="h-lg" style="flex:1" data-test="ns-patient">${esc(pid || s().addPatientFirst)}</div><span class="acc t-md">${s().changePatient} ›</span></div>`, 'data-act="go" data-v="picker" data-purpose="newSession"')}
-      ${card(`${eyebrow(s().whatToMeasure)}<div class="field mt8"><label for="nsWhat">${esc(s().whatToMeasure)}</label><div class="inp"><select id="nsWhat" data-test="ns-what">${NS_CHOICES().map(([v, l]) => `<option value="${v}"${v === p.what ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></div></div>`)}
+      ${card(`${eyebrow(s().type)}<div class="mt8" data-test="ns-type">${chips([['GUIDED', s().guidedCalibration], ['FREE', s().freeMovement]], p.type, 'nsType')}</div>`)}
+      ${free ? card(`${eyebrow(s().freeMovement)}
+          <div class="field mt8"><label for="nsPart">${esc(s().bodyPart)}</label><div class="inp"><select id="nsPart" data-test="ns-part">${FR_PARTS().map(([v, l]) => `<option value="${v}"${v === p.part ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></div></div>
+          <div class="field mt8"><label for="nsName">${esc(s().movementName)}</label><div class="inp"><input id="nsName" data-test="ns-name" maxlength="60" placeholder="${esc(s().movementHint)}" value="${esc(p.name)}"></div></div>`)
+        : card(`${eyebrow(s().whatToMeasure)}<div class="field mt8"><label for="nsWhat">${esc(s().whatToMeasure)}</label><div class="inp"><select id="nsWhat" data-test="ns-what">${NS_CHOICES().map(([v, l]) => `<option value="${v}"${v === p.what ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></div></div>`)}
       ${btn(s().start, 'nsStart', 'primary', `data-test="ns-start"${pid ? '' : ' disabled'}`)}
     </div>`;
   },
-  mount(el, p) { el.querySelector('#nsWhat')?.addEventListener('change', (e) => { p.what = e.target.value; }); },
+  mount(el, p) {
+    el.querySelector('#nsWhat')?.addEventListener('change', (e) => { p.what = e.target.value; });
+    el.querySelector('#nsPart')?.addEventListener('change', (e) => { p.part = e.target.value; });
+    el.querySelector('#nsName')?.addEventListener('input', (e) => { p.name = e.target.value; });
+  },
+};
+
+// ---- Sessions › New session › Free movement (data/FreeMovement.kt): record the Track clip, summarise, save
+const FR_DEFAULT = 'Free movement';
+const FR_PARTS = () => [['AUTO', s().auto], ['HAND_L', partName('LEFT')], ['HAND_R', partName('RIGHT')]];   // the demo clip shows a hand
+const freeTitle = (name) => (String(name ?? '').trim().slice(0, 60) || FR_DEFAULT);
+const freeTitleShown = (t) => (!t || t === FR_DEFAULT ? s().freeMovement : t);
+let FR = null;   // { side, title, startWall, startTime, t: [], series: {ch: []}, marks: [], durationMs, recording, done }
+/** Per-channel min / max / ROM over a series (gaps / non-finite values ignored). */
+export function romSummary(series) {
+  const out = [];
+  for (const [ch, col] of Object.entries(series)) { const v = col.filter(Number.isFinite); if (v.length) { const lo = Math.min(...v), hi = Math.max(...v); out.push({ ch, min: lo, max: hi, rom: hi - lo, n: v.length }); } }
+  return out;
+}
+/** First row of every 1000/maxHz ms bucket: at most maxHz rows per second, columns aligned. */
+export function downsample(tr, maxHz = 10) {
+  const b = 1000 / maxHz, keep = []; let last = null;
+  tr.t.forEach((t, i) => { const k = Math.floor(t / b); if (k !== last) { keep.push(i); last = k; } });
+  const series = {}; for (const [ch, col] of Object.entries(tr.series)) series[ch] = keep.map((i) => col[i] ?? null);
+  return { t: keep.map((i) => tr.t[i]), series };
+}
+function frBuild(pid) {
+  const rom = romSummary(FR.series);
+  const events = [{ tMs: 0, type: 'START', text: `Started · ${FR.title} (${partName(FR.side)})` },
+    ...[...FR.marks].sort((a, b) => a - b).map((t, i) => ({ tMs: t, type: 'MARK', text: `Mark ${i + 1}` })),
+    { tMs: FR.durationMs, type: 'STOP', text: 'Stopped' }, { tMs: FR.durationMs, type: 'SAVED', text: `Saved for ${pid}` }];
+  return {
+    id: `s-${Date.now()}`, patientId: pid, kind: 'FREE', title: FR.title, bodyPart: FR.side === 'LEFT' ? 'HAND_L' : 'HAND_R', side: FR.side, device: 'Camera only',
+    startTime: FR.startTime, durationMs: FR.durationMs, rom: Object.fromEntries(rom.map((r) => [r.ch, [r.min, r.max]])),
+    trace: downsample({ t: FR.t, series: FR.series }), events,
+  };
+}
+const romTable = (rows) => card(`${eyebrow(s().rangeOfMotion)}<div data-test="rom-table">${rows.length ? rows.map((r) => `<div class="resrow" data-test="rom-row"><div class="grow b-lg">${cap1(FLABEL[r.ch] || r.ch)}</div><span class="b-md">${Math.round(r.min)}–${Math.round(r.max)}°</span><span class="t-md acc" style="margin-left:12px">ROM ${Math.round(r.max - r.min)}°</span></div>`).join('') : '<div class="b-md">—</div>'}</div>`);
+const frMarks = (marks) => marks.map((t, i) => ({ t, label: `${s().mark} ${i + 1}`, color: '#FF5A1F' }));
+SCREENS.free = {
+  html() {
+    if (!FR) return backBar(s().freeMovement) + `<div class="col">${card('—')}</div>`;
+    const title = freeTitleShown(FR.title);
+    if (FR.done) {
+      const rom = romSummary(FR.series); const tr = downsample({ t: FR.t, series: FR.series });
+      return backBar(title) + `<div class="col">
+        ${card(`${eyebrow(s().summary)}<div class="h-md" data-test="fr-patient">${esc(store.lastPatient || '—')}</div><div class="b-md" data-test="fr-summary">${partName(FR.side)} · ${s().duration} ${fmtClock(FR.durationMs)} · ${s().marks} ${FR.marks.length}</div>`)}
+        ${romTable(rom)}
+        ${card(`${eyebrow('Angle chart')}<div class="mt8" data-test="fr-chart">${tr.t.length > 1 ? chartSvg(tr, null, frMarks(FR.marks), 170) : '<div class="b-md">—</div>'}</div>`)}
+        ${btn(s().save, 'frSave', 'primary', `data-test="fr-save"${store.lastPatient && FR.t.length ? '' : ' disabled'}`)}
+        ${btn(s().discard, 'frDiscard', 'secondary', 'data-test="fr-discard"')}
+      </div>`;
+    }
+    return backBar(title, `<span id="frTimer" data-test="fr-timer"></span>`) + `<div class="cam" id="cam"></div>
+      <div class="col mt12">
+        <div class="statusrow"><span id="frDot">${dot('')}</span><span class="t-md" id="frState">${partName(FR.side)} · …</span></div>
+        <div id="frCtl"></div>
+        <div class="eyebrow">Live angles · ${partName(FR.side)}</div>
+        <div class="anglegrid" id="frGrid"></div>
+      </div>`;
+  },
+  ctl() {
+    const el = root.querySelector('#frCtl'); if (!el) return;
+    el.innerHTML = FR.recording
+      ? `<div class="btnrow">${btn(`■ ${s().stop}`, 'frStop', 'primary', 'data-test="fr-stop"')}${btn(`⚑ ${s().mark}${FR.marks.length ? ` (${FR.marks.length})` : ''}`, 'frMark', 'secondary', 'data-test="fr-mark"')}</div>`
+      : `${btn(`● ${s().start}`, 'frStart', 'primary', `data-test="fr-start"${this.inView ? '' : ' disabled'}`)}<div class="b-md mt8">${esc(s().freeHint)}</div>`;
+  },
+  mount(el) {
+    if (!FR || FR.done) return;
+    const grid = el.querySelector('#frGrid'), st = el.querySelector('#frState'), dotEl = el.querySelector('#frDot'), tm = el.querySelector('#frTimer');
+    const cal = userCal(); const rom = {}; let n = 0;
+    this.inView = false; this.ctl();
+    this.feed = new Feed(el.querySelector('#cam'), CLIPS.track, {
+      mirror: FR.side === 'LEFT',
+      onFrame: (row) => {
+        const inView = !!row; const vals = inView ? channelsOf(Cal.apply(row.rawValues, cal)) : {};
+        if (FR.recording) {
+          FR.t.push(Date.now() - FR.startWall);
+          for (const ch of FINGERS) (FR.series[ch] || (FR.series[ch] = new Array(FR.t.length - 1).fill(null))).push(Number.isFinite(vals[ch]) ? Math.round(vals[ch] * 10) / 10 : null);
+          for (const [k, v] of Object.entries(vals)) { const r = rom[k] || (rom[k] = [v, v]); r[0] = Math.min(r[0], v); r[1] = Math.max(r[1], v); }
+        }
+        if (inView !== this.inView) { this.inView = inView; if (!FR.recording) this.ctl(); }
+        if (++n % 2) return;
+        if (tm) tm.textContent = FR.recording ? `● ${fmtClock(Date.now() - FR.startWall)}` : '';
+        st.textContent = `${partName(FR.side)} · ${inView ? s().tracking : s().notInView}`;
+        dotEl.innerHTML = dot(inView ? 'ok' : 'warn');
+        grid.innerHTML = FINGERS.map((id) => { const v = vals[id]; const r = rom[id]; return `<div class="anglecard"><div class="lbl">${cap1(FLABEL[id])}</div><div class="val">${f0(v)}</div>${romBar(v, r?.[0], r?.[1], -10, 120)}<div class="b-md">${r ? `ROM ${Math.round(r[0])}–${Math.round(r[1])}° (${Math.round(r[1] - r[0])}°)` : 'ROM —'}</div></div>`; }).join('');
+      },
+    });
+  },
+  unmount() { this.feed?.destroy(); this.feed = null; },
 };
 
 SCREENS.session = {
@@ -605,6 +707,7 @@ SCREENS.session = {
     const ss = store.sessions.find((x) => x.id === p.id);
     if (!ss) return backBar('Session') + `<div class="col">${card('Session not found')}</div>`;
     if (ss.kind === 'SQUAT') return squatSessionHtml(ss, p);
+    if (ss.kind === 'FREE') return freeSessionHtml(ss, p);
     const cal = ss.kind === 'CALIBRATION';
     return backBar(p.saved ? s().savedSession : 'Session') + `<div class="col">
       ${card(`${eyebrow(cal ? 'Calibration' : ss.title)}<div class="h-md" data-test="session-patient">${esc(ss.patientId)}</div>
@@ -944,6 +1047,20 @@ function squatSessionHtml(ss, p) {
   </div>`;
 }
 
+function freeSessionHtml(ss, p) {
+  const rows = Object.entries(ss.rom || {}).map(([ch, [lo, hi]]) => ({ ch, min: lo, max: hi }));
+  const marks = ss.events.filter((e) => e.type === 'MARK');
+  return backBar(p.saved ? s().savedSession : 'Session') + `<div class="col">
+    ${card(`${eyebrow(s().freeMovement)}<div class="h-md" data-test="session-patient">${esc(ss.patientId)}</div>
+      <div class="h-lg acc" data-test="session-title">${esc(freeTitleShown(ss.title))}</div>
+      <div class="b-md">${partName(ss.side)} · ${esc(ss.device)} · ${fmtDate(ss.startTime)} · ${fmtClock(ss.durationMs)}</div>`, `data-act="go" data-v="patient" data-id="${ss.patientId}"`)}
+    ${romTable(rows)}
+    ${ss.trace?.t?.length > 1 ? card(`${eyebrow('Angle chart')}<div class="mt8" data-test="session-chart">${chartSvg(ss.trace, null, marks.map((e, i) => ({ t: e.tMs, label: `${s().mark} ${i + 1}`, color: '#FF5A1F' })), 170)}</div>`) : ''}
+    ${card(`${eyebrow('Timeline')}<div data-test="timeline">${ss.events.map((e) => `<div class="tl"><span class="clk">${fmtClock(e.tMs)}</span>${dot(['SAVED', 'STOP'].includes(e.type) ? 'ok' : e.type === 'MARK' ? 'warn' : '')}<span>${esc(e.text)}</span></div>`).join('')}</div>`)}
+    ${p.saved ? btn(`Open ${s().sessions}`, 'tab', 'primary', 'data-v="sessions" data-test="to-sessions"') + btn(s().home, 'tab', 'secondary', 'data-v="home"') : ''}
+  </div>`;
+}
+
 // ---------------------------------------------------------------- actions (event delegation)
 function popToPose(name) { while (nav.stack.length > 1 && nav.top.name !== 'pose') nav.stack.pop(); nav.stack[nav.stack.length - 1] = { name, p: {} }; render(); }
 const ACTIONS = {
@@ -972,9 +1089,21 @@ const ACTIONS = {
     const p = nav.top.p; const pid = nsDefaultPatient(); if (!pid) return;
     const what = root.querySelector('#nsWhat')?.value || p.what || 'HAND_R'; p.what = what;
     store.lastPatient = pid; save();
+    if (p.type === 'FREE') {
+      p.part = root.querySelector('#nsPart')?.value || p.part || 'AUTO'; p.name = root.querySelector('#nsName')?.value ?? p.name;
+      const side = p.part === 'HAND_L' || (p.part === 'AUTO' && SCREENS.track.lastHand === 'HAND_L') ? 'LEFT' : 'RIGHT';
+      FR = { side, title: freeTitle(p.name), t: [], series: {}, marks: [], recording: false, done: false };
+      nav.go('free'); return;
+    }
     if (what === 'SQUAT') { nav.go('squatIntro'); return; }
     G = { side: what === 'HAND_L' ? 'LEFT' : 'RIGHT' }; nav.go('prepare');
   },
+  nsType: (d) => { const p = nav.top.p; p.type = d.v; const w = root.querySelector('#nsWhat'); if (w) p.what = w.value; render(); },
+  frStart: () => { if (!FR || !SCREENS.free.inView) return; Object.assign(FR, { startWall: Date.now(), startTime: Date.now(), t: [], series: {}, marks: [], recording: true }); SCREENS.free.ctl(); },
+  frMark: () => { if (FR?.recording) { FR.marks.push(Date.now() - FR.startWall); SCREENS.free.ctl(); } },
+  frStop: () => { if (!FR?.recording) return; FR.durationMs = Date.now() - FR.startWall; FR.recording = false; FR.done = true; render(); },
+  frSave: () => { const pid = store.lastPatient; if (!FR?.done || !pid) return; const ss = frBuild(pid); store.sessions.push(ss); save(); FR = null; finishNewSession(ss); },
+  frDiscard: () => { FR = null; nav.back(); },
   saveCal: () => { if (inNewSession() && (G?.patientId || store.lastPatient)) { finishNewSession(saveGuided()); return; } const ss = saveGuided(); G = null; nav.reset('home'); nav.stack.push({ name: 'session', p: { id: ss.id, saved: true } }); render(); toast(`Saved for ${ss.patientId}`); },
   calAgain: () => {
     G = { side: G?.side || 'RIGHT' };
@@ -1046,7 +1175,7 @@ boot.ready = (async () => {
 
 export const internals = {
   get G() { return G; }, get store() { return store; }, STEPS, get CLIPS() { return CLIPS; }, SCREENS, ACTIONS, render, LM,
-  get SQS() { return SQS; }, Squat,
+  get SQS() { return SQS; }, Squat, get FR() { return FR; },
   /** Test hook: a calibration whose stand reading is implausible (knee already near the squat level) -> squat warning. */
   squatForceWarning() {
     squatStart();

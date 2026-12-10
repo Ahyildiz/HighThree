@@ -59,6 +59,8 @@ class LandmarkEngine(private val context: Context) : ImageAnalysis.Analyzer {
     @Volatile private var pose: PoseLandmarker? = null
     @Volatile private var hand: HandLandmarker? = null
     @Volatile var config: EngineConfig = EngineConfig(); private set
+    /** User's "L/R wrong? Swap" override (AppSettings.swapHands); flips live hand sides only, never the geometry. */
+    @Volatile var swapHands: Boolean = false
     @Volatile var delegateInUse: String = "-"; private set
     @Volatile var lastLoadMs: Long = 0; private set
     @Volatile var plan: ModelPlan = ModelPlan.BOTH; private set
@@ -359,8 +361,9 @@ class LandmarkEngine(private val context: Context) : ImageAnalysis.Analyzer {
         }
         if (plan.hand) {
             val rot = sent?.first?.rot ?: 0; val mir = sent?.first?.mirrored ?: config.frontCamera
-            // the buffer MediaPipe saw is never mirrored -> its handedness label is swapped exactly once, here
-            val raw = convertHands(r, imageMirrored = false).map { hr ->
+            // label -> anatomical side per camera facing (+ user Swap override), exactly once, here; geometry keeps the raw label
+            val front = config.frontCamera; val swap = swapHands
+            val raw = convertHands(r, imageMirrored = false) { HandednessSmoother.liveSide(it, front, swap) }.map { hr ->
                 hr.copy(landmarks = hr.landmarks.map { mapLm(it, rot, mir) })
             }
             latestHands = handedness.update(raw)
@@ -456,22 +459,26 @@ class LandmarkEngine(private val context: Context) : ImageAnalysis.Analyzer {
         fun Landmark.toLm() = Lm(x(), y(), z(), minOf(visibility().orElse(1f), presence().orElse(1f)))
 
         /**
-         * MediaPipe labels handedness assuming a mirrored (selfie) image. Live camera buffers are never mirrored
-         * (mirroring is a display-side mapping), so live labels are swapped; the self-test's selfie images are not.
-         * This is the only place the correction is applied ([HandednessSmoother.anatomicalSide]).
+         * Converts MediaPipe hands; [sideOf] maps the raw label to the anatomical side (live: per camera facing via
+         * [HandednessSmoother.liveSide]; self-test selfie images: label as-is). Geometry always follows the raw label.
          */
-        fun convertHands(r: HandLandmarkerResult, imageMirrored: Boolean): List<HandResult> {
+        fun convertHands(
+            r: HandLandmarkerResult,
+            imageMirrored: Boolean,
+            sideOf: (String?) -> Side = { HandednessSmoother.anatomicalSide(it, imageMirrored) },
+        ): List<HandResult> {
             val out = ArrayList<HandResult>()
             val lms = r.landmarks(); val world = r.worldLandmarks(); val hd = r.handedness()
             for (i in lms.indices) {
                 val cat: Category? = hd.getOrNull(i)?.firstOrNull()
-                val side = HandednessSmoother.anatomicalSide(cat?.categoryName(), imageMirrored)
+                val side = sideOf(cat?.categoryName())
                 out += HandResult(
                     side = side,
                     score = cat?.score() ?: 0f,
                     landmarks = lms[i].map { it.toLm() },
                     world = world.getOrNull(i)?.map { it.toLm() } ?: emptyList(),
                     imageMirrored = imageMirrored,
+                    geometryRight = HandednessSmoother.geometryRight(cat?.categoryName()),
                 )
             }
             return out

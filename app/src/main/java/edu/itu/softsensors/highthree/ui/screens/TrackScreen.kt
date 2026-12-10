@@ -94,6 +94,13 @@ fun TrackScreen(onGuided: () -> Unit, onRecord: () -> Unit, onWearableDemo: () -
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            // Field fallback: one tap flips the persisted left/right override
+            Text(
+                s.swapHands + if (settings.swapHands) " · " + s.swapOn else "",
+                color = Accent, style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
+                    .clickable { c.settings.update { it.copy(swapHands = !it.swapHands) } }.padding(vertical = 4.dp),
+            )
             frame.error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
             BodyPartDropdown(settings.selectedPart, s.bodyPart, { s.part(it, lang) }) { p ->
                 c.settings.update { it.copy(selectedPart = p) }
@@ -136,7 +143,7 @@ fun TrackScreen(onGuided: () -> Unit, onRecord: () -> Unit, onWearableDemo: () -
 /** Body-part picker as one full-width dropdown (replaces the 8 radio chips). */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
-private fun BodyPartDropdown(selected: BodyPart, title: String, label: (BodyPart) -> String, onSelect: (BodyPart) -> Unit) {
+internal fun BodyPartDropdown(selected: BodyPart, title: String, label: (BodyPart) -> String, onSelect: (BodyPart) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }, modifier = Modifier.fillMaxWidth()) {
         OutlinedTextField(

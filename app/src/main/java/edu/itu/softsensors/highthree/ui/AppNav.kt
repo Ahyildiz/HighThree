@@ -44,6 +44,7 @@ import edu.itu.softsensors.highthree.ui.screens.ResultsScreen
 import edu.itu.softsensors.highthree.ui.screens.SessionDetailScreen
 import edu.itu.softsensors.highthree.ui.screens.SessionsScreen
 import edu.itu.softsensors.highthree.ui.screens.NewSessionScreen
+import edu.itu.softsensors.highthree.ui.screens.FreeMovementScreen
 import edu.itu.softsensors.highthree.data.NewSessionPlan
 import edu.itu.softsensors.highthree.data.NewSessionTarget
 import edu.itu.softsensors.highthree.ui.screens.SettingsScreen
@@ -66,7 +67,7 @@ object Routes {
     const val PICKER = "picker/{purpose}"
     const val PATIENT_ADD = "patient_add"; const val PATIENT = "patient/{id}"; const val COMPARE = "compare/{id}"
     const val SESSION = "session/{id}?saved={saved}"
-    const val RECORD = "record"; const val NEW_SESSION = "sessions/new"
+    const val RECORD = "record"; const val NEW_SESSION = "sessions/new"; const val FREE = "sessions/free"
     const val SQUAT_INTRO = "squat/intro"; const val SQUAT_CALIB = "squat/calibrate"; const val SQUAT_WARNING = "squat/warning"; const val SQUAT_LIVE = "squat/live"
     fun session(id: String, saved: Boolean = false) = "session/$id?saved=$saved"
 }
@@ -145,12 +146,25 @@ fun AppNav(startTab: String? = null) {
                     NewSessionScreen(
                         onBack = { nav.popBackStack() },
                         onChangePatient = { nav.navigate("picker/new_session") },
-                        onStart = { choice ->
-                            when (val t = NewSessionPlan.target(choice)) {
+                        onStart = { t ->
+                            when (t) {
                                 is NewSessionTarget.Guided -> { c.preselectPart = t.part; nav.navigate(Routes.PREPARE) }
                                 NewSessionTarget.Squat -> nav.navigate(Routes.SQUAT_INTRO)
+                                is NewSessionTarget.Free -> { c.freeTarget = t; nav.navigate(Routes.FREE) }
                             }
                         },
+                    )
+                }
+                // ---------- free movement ----------
+                composable(Routes.FREE) {
+                    val t = c.freeTarget ?: return@composable LaunchedEffect(Unit) { nav.popBackStack() }
+                    val granted by c.cameraGranted.collectAsStateWithLifecycle()
+                    if (!granted) CameraAccessContent(t.part, onBack = { nav.popBackStack() })
+                    else FreeMovementScreen(
+                        t.part, t.title,
+                        onBack = { nav.popBackStack() },
+                        onSaved = { id -> c.freeTarget = null; nav.finishNewSession(c, id) },
+                        onDiscard = { nav.popBackStack() },
                     )
                 }
                 composable(Routes.SETTINGS) { SettingsScreen(onWearable = { nav.navigate(Routes.UNDER_DEV) }) }

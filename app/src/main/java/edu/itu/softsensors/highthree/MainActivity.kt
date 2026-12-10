@@ -69,6 +69,9 @@ class MainActivity : ComponentActivity() {
                 .collect { cfg -> withContext(Dispatchers.Default) { c.engine.start(cfg) } }
         }
         lifecycleScope.launch {
+            c.settings.state.map { it.swapHands }.distinctUntilChanged().collect { c.engine.swapHands = it }
+        }
+        lifecycleScope.launch {
             c.cameraGranted.collect { if (it) bindCamera() }
         }
         lifecycleScope.launch {

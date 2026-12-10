@@ -50,6 +50,8 @@ class AppContainer(app: Application) {
     /** Sessions › New session: part preselected in Prepare (consumed once), and the just-saved session to highlight. */
     var preselectPart: BodyPart? = null
     val highlightSession = MutableStateFlow<String?>(null)
+    /** Sessions › New session › Free movement: the chosen part + movement name for the recording screen. */
+    var freeTarget: edu.itu.softsensors.highthree.data.NewSessionTarget.Free? = null
 
     fun startGuided(part: BodyPart): GuidedSession {
         stopGuided()
@@ -98,9 +100,17 @@ class AppContainer(app: Application) {
     var pendingRecording: AngleSeries? = null; private set
     private var recListener: ((AngleSnapshot) -> Unit)? = null
 
-    fun startRecording(part: BodyPart) {
+    /** Free movement: marks (ms since start) of the current/last recording. */
+    val recordMarks = MutableStateFlow<List<Long>>(emptyList())
+
+    fun markRecording() {
+        if (recording.value) recordMarks.value = recordMarks.value + (SystemClock.elapsedRealtime() - recordStartMono)
+    }
+
+    fun startRecording(part: BodyPart, maxRows: Int = 3000) {
         stopRecording(keep = false)
-        recorder = SeriesRecorder()
+        recordMarks.value = emptyList()
+        recorder = SeriesRecorder(maxRows)
         recordPart = part
         hub.override.value = part
         recordStartedAt = System.currentTimeMillis()
@@ -141,4 +151,22 @@ class AppContainer(app: Application) {
         lastPatient.value = patientId
         return s
     }
+
+    /** Saves the stopped free-movement recording for [patientId] (ROM per joint, ≤ 10 Hz trace, marks). */
+    fun saveFreeMovement(patientId: String, title: String): Session? {
+        val series = pendingRecording ?: return null
+        val part = recordPart ?: return null
+        val s = edu.itu.softsensors.highthree.data.FreeMovement.build(
+            id = store.newId(), patientId = patientId, part = part, name = title,
+            startTime = recordStartedAt, durationMs = lastRecordingMs, series = series, marksMs = recordMarks.value,
+            labels = part.joints.associate { it.id to it.label },
+            zeroOffsets = hub.openFor(part), fistValues = hub.fistFor(part),
+        )
+        store.saveSession(s)
+        pendingRecording = null
+        lastPatient.value = patientId
+        return s
+    }
+
+    fun discardRecording() { stopRecording(keep = false); pendingRecording = null; recordMarks.value = emptyList() }
 }

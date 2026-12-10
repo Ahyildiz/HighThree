@@ -195,6 +195,72 @@ async function newSessionFlow() {
   log(`flow 6N-b (new session › Hand R guided › save) ${Math.round(performance.now() - t)} ms`);
 }
 
+/** Sessions › New session › Free movement: Type chips, part + name, record the Track clip with a Mark,
+ *  summary (ROM per finger, chart), Save -> top of Sessions + detail; empty name -> "Free movement"; Discard keeps nothing. */
+async function freeMovementFlow() {
+  let t = performance.now();
+  const st = internals.store;
+  await tap('[data-act="tab"][data-v="sessions"]'); await waitScreen('sessions');
+  await tap('[data-test="new-session"]'); await waitScreen('newSession');
+  const types = [...document.querySelectorAll('#app [data-act="nsType"]')].map((b) => b.textContent.trim()).join(',');
+  check(types === 'Guided calibration,Free movement' && !!q('[data-act="nsType"][data-v="GUIDED"].sel') && !!q('#nsWhat'), `chooser Type: ${types} (Guided selected by default)`);
+  await tap('[data-act="nsType"][data-v="FREE"]');
+  const parts = [...document.querySelectorAll('#app #nsPart option')].map((o) => o.value).join(',');
+  check(!!q('[data-act="nsType"][data-v="FREE"].sel') && !q('#nsWhat') && parts === 'AUTO,HAND_L,HAND_R' && q('#nsName')?.placeholder === 'e.g. Reach to shelf',
+    `Free movement: body part ${parts} + movement name (placeholder "${q('#nsName')?.placeholder}")`);
+  q('#nsPart').value = 'HAND_R'; q('#nsPart').dispatchEvent(new Event('change'));
+  q('#nsName').value = 'Reach to shelf'; q('#nsName').dispatchEvent(new Event('input'));
+  await tap('[data-test="ns-start"]'); await waitScreen('free');
+  check(text('.backbar h2') === 'Reach to shelf' && !!q('[data-test="fr-start"]'), 'free screen: title "Reach to shelf", Start button');
+  await waitFor(() => q('#cam video') && q('#cam video').readyState >= 2, 'free video ready', 8000);
+  await waitFor(() => q('[data-test="fr-start"]') && !q('[data-test="fr-start"]').disabled && document.querySelectorAll('#frGrid .val').length === 5, 'hand in view -> Start enabled + 5 live cards', 8000);
+  check(true, 'live camera + 5 live finger angle cards, Start enabled once the hand is in view');
+  log(`flow 6F-a (chooser › free › live) ${Math.round(performance.now() - t)} ms`);
+  await shot('20_free_live');
+  t = performance.now();
+  await tap('[data-test="fr-start"]');
+  await waitFor(() => !!q('[data-test="fr-stop"]') && !!q('[data-test="fr-mark"]'), 'Stop + Mark while recording', 2000);
+  const recMs = 3000 / settings.rate;
+  await sleep(recMs / 2);
+  await tap('[data-test="fr-mark"]');
+  check(/Mark \(1\)/.test(text('[data-test="fr-mark"]')) && /● 0:0\d/.test(text('[data-test="fr-timer"]')), `recording: timer "${text('[data-test="fr-timer"]')}", Mark -> "${text('[data-test="fr-mark"]')}"`);
+  await sleep(recMs / 2);
+  const FRr = internals.FR; const rawRows = FRr.t.length;
+  await tap('[data-test="fr-stop"]');
+  await waitFor(() => !!q('[data-test="fr-save"]'), 'summary', 2000);
+  const romRows = document.querySelectorAll('#app [data-test="rom-row"]').length;
+  check(romRows === 5 && /Duration 0:0\d · Marks 1/.test(text('[data-test="fr-summary"]')) && !!q('[data-test="fr-chart"] svg polyline'),
+    `summary: ${romRows} ROM rows, "${text('[data-test="fr-summary"]')}", chart (${rawRows} raw rows)`);
+  check(rawRows >= 20, `recorded ${rawRows} frames over ${(FRr.durationMs / 1000).toFixed(1)} s`);
+  await shot('21_free_summary');
+  await tap('[data-test="fr-save"]'); await waitScreen('session');
+  const ss = st.sessions.find((x) => x.id === nav.top.p.id);
+  const ds = ss?.trace; const perSec = {}; (ds?.t || []).forEach((x) => { const k = Math.floor(x / 1000); perSec[k] = (perSec[k] || 0) + 1; });
+  check(!!ss && ss.kind === 'FREE' && ss.title === 'Reach to shelf' && ss.patientId === 'P-21' && Object.keys(ss.rom).length === 5 &&
+    ss.events.map((e) => e.type).join(',') === 'START,MARK,STOP,SAVED', `saved: FREE "${ss?.title}" for ${ss?.patientId}, ROM ${Object.keys(ss?.rom || {}).length} joints, events ${ss?.events.map((e) => e.type).join(',')}`);
+  check(ds && ds.t.length >= 2 && Math.max(...Object.values(perSec)) <= 10 && ds.t.length < rawRows, `trace downsampled to ≤ 10 Hz: ${ds?.t.length} of ${rawRows} rows, max ${Math.max(...Object.values(perSec))}/s`);
+  check(text('[data-test="session-title"]') === 'Reach to shelf' && document.querySelectorAll('#app [data-test="rom-row"]').length === 5 && !!q('[data-test="session-chart"] svg') && /Mark 1/.test(text('[data-test="timeline"]')),
+    'session detail: title, ROM per joint, chart with the mark, timeline Start · Mark 1 · Stopped');
+  await shot('22_free_session');
+  await tap('[data-act="back"]'); await waitScreen('sessions');
+  check(q('[data-test="session-row"]')?.dataset.id === ss.id && /^● P-21 · Hand R · Reach to shelf/.test(text('[data-test="session-row"]')), `Sessions: free session on top "${text('[data-test="session-row"]').slice(0, 40)}"`);
+  log(`flow 6F-b (record · mark · stop · save) ${Math.round(performance.now() - t)} ms`);
+  // empty name -> "Free movement"; Discard keeps nothing
+  t = performance.now();
+  const n0 = st.sessions.length;
+  await tap('[data-test="new-session"]'); await waitScreen('newSession');
+  await tap('[data-act="nsType"][data-v="FREE"]');
+  q('#nsName').value = '  '; q('#nsName').dispatchEvent(new Event('input'));
+  await tap('[data-test="ns-start"]'); await waitScreen('free');
+  check(text('.backbar h2') === 'Free movement', 'empty movement name -> "Free movement"');
+  await waitFor(() => q('[data-test="fr-start"]') && !q('[data-test="fr-start"]').disabled, 'Start enabled', 8000);
+  await tap('[data-test="fr-start"]'); await sleep(400); await tap('[data-test="fr-stop"]');
+  await tap('[data-test="fr-discard"]'); await waitScreen('newSession');
+  check(st.sessions.length === n0, 'Discard -> back to the chooser, nothing saved');
+  await tap('[data-act="back"]'); await waitScreen('sessions');
+  log(`flow 6F-c (default title · discard) ${Math.round(performance.now() - t)} ms`);
+}
+
 async function pairGlove(side) {
   await tap('[data-act="go"][data-v="devices"]'); await waitScreen('devices');
   await tap('[data-test="glove"]'); await waitScreen('glove');
@@ -390,6 +456,9 @@ export async function run() {
 
     // ---- 6N. Sessions › + New session
     await newSessionFlow();
+
+    // ---- 6F. Sessions › New session › Free movement
+    await freeMovementFlow();
 
     // ---- 7. track: fps over 5 s
     await tap('[data-act="tab"][data-v="track"]'); await waitScreen('track');

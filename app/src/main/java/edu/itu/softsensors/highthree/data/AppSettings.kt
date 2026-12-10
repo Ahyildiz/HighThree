@@ -37,6 +37,8 @@ data class AppSettings(
     val handFist: Map<String, Map<String, Float>> = emptyMap(),
     /** Last calibration time per hand key (epoch ms), shown in Settings. */
     val handCalibratedAt: Map<String, Long> = emptyMap(),
+    /** Field fallback (Track "L/R wrong? Swap"): flips the live left/right hand labels. Default off. */
+    val swapHands: Boolean = false,
 )
 
 /** Settings persisted as JSON in filesDir/settings.json. Pass a plain directory so it is JVM-testable. */

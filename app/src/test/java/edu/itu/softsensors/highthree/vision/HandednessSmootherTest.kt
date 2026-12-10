@@ -84,4 +84,46 @@ class HandednessSmootherTest {
         val s = HandednessSmoother()
         repeat(15) { assertEquals(Side.LEFT, s.update(listOf(hand(Side.LEFT, 0.5f))).single().side) }
     }
+
+    // ---- live side + geometry rule per camera facing
+
+    @Test fun liveSideFrontCameraSwapsLabel() {
+        // Measured recording: left hand, front camera, MediaPipe said "Right"
+        assertEquals(Side.LEFT, HandednessSmoother.liveSide("Right", frontCamera = true))
+        assertEquals(Side.RIGHT, HandednessSmoother.liveSide("Left", frontCamera = true))
+    }
+
+    @Test fun liveSideBackCameraKeepsLabel() {
+        // user report 2026-12-10: back camera, left hand, MediaPipe said "Left" (was shown as Hand R)
+        assertEquals(Side.LEFT, HandednessSmoother.liveSide("Left", frontCamera = false))
+        assertEquals(Side.RIGHT, HandednessSmoother.liveSide("Right", frontCamera = false))
+    }
+
+    @Test fun swapOverrideFlipsSideForBothCameras() {
+        for (front in listOf(true, false)) for (label in listOf("Left", "Right")) {
+            assertEquals(
+                HandednessSmoother.opposite(HandednessSmoother.liveSide(label, front)),
+                HandednessSmoother.liveSide(label, front, swapOverride = true),
+            )
+        }
+    }
+
+    @Test fun geometryFollowsRawLabelWhateverSideIsShown() {
+        val w = List(21) { Lm(0f, 0f, 0f) }
+        for (front in listOf(true, false)) for (swap in listOf(false, true)) for (label in listOf("Left", "Right")) {
+            val side = HandednessSmoother.liveSide(label, front, swap)
+            val h = HandResult(side, 0.9f, w, w, imageMirrored = false, geometryRight = HandednessSmoother.geometryRight(label))
+            // identical to the pre-fix front-camera geometry (side = opposite(label), imageMirrored = false)
+            val before = HandResult(HandednessSmoother.anatomicalSide(label, imageMirrored = false), 0.9f, w, w, imageMirrored = false)
+            assertEquals("front=$front swap=$swap label=$label", before.rightHandedGeometry, h.rightHandedGeometry)
+            // and the smoother relabelling the side never changes it
+            assertEquals(h.rightHandedGeometry, h.copy(side = HandednessSmoother.opposite(side)).rightHandedGeometry)
+        }
+        // self-test selfie images: label as-is, geometry unchanged from the old (side==RIGHT)==imageMirrored rule
+        for (label in listOf("Left", "Right")) {
+            val side = HandednessSmoother.anatomicalSide(label, imageMirrored = true)
+            assertEquals(HandResult(side, 0.9f, w, w, true).rightHandedGeometry,
+                HandResult(side, 0.9f, w, w, true, HandednessSmoother.geometryRight(label)).rightHandedGeometry)
+        }
+    }
 }

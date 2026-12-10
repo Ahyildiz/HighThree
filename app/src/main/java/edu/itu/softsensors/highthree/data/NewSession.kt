@@ -15,14 +15,23 @@ enum class MeasureChoice(val label: String, val labelTr: String, val part: BodyP
     val isSquat get() = this == SQUAT
 }
 
-/** Where "Start" goes: the guided Prepare screen with [part] preselected, or the Wearable demo · Squat intro. */
+/** First-level choice in the chooser. */
+enum class SessionType(val label: String, val labelTr: String) {
+    GUIDED("Guided calibration", "Rehberli kalibrasyon"),
+    FREE("Free movement", "Serbest hareket"),
+}
+
+/** Where "Start" goes: the guided Prepare screen with [part] preselected, the Squat intro, or free-movement recording. */
 sealed interface NewSessionTarget {
     data class Guided(val part: BodyPart) : NewSessionTarget
     data object Squat : NewSessionTarget
+    data class Free(val part: BodyPart, val title: String) : NewSessionTarget
 }
 
 object NewSessionPlan {
     val CHOICES = MeasureChoice.entries.toList()
+
+    fun freeTarget(part: BodyPart, name: String?): NewSessionTarget = NewSessionTarget.Free(part, FreeMovement.title(name))
 
     /** Default patient: the last-used one if it still exists, else the owner of the newest session, else the first patient. */
     fun defaultPatient(last: String?, patients: List<Patient>, sessions: List<Session>): String? {

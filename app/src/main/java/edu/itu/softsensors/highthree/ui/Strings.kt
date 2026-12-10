@@ -41,6 +41,8 @@ data class Strings(
     val saveSession: String = "Save session", val retrySquat: String = "Retry deep squat", val startOver: String = "Start over",
     val squatSession: String = "Squat · textile sensors",
     val steady: String = "steady", val captured: String = "Captured",
+    // ---- left/right override
+    val swapHands: String = "L/R wrong? Swap", val swapOn: String = "swapped",
     // ---- self-update
     val checkForUpdates: String = "Check for updates", val checking: String = "Checking…",
     val upToDate: String = "Up to date · %s", val updateAvailable: String = "Update %s available",
@@ -56,6 +58,14 @@ data class Strings(
     val newSession: String = "New session", val noSessionsYet: String = "No sessions yet",
     val patient: String = "Patient", val whatToMeasure: String = "What to measure",
     val selectPatient: String = "Add a patient first",
+    // ---- free movement
+    val type: String = "Type", val freeMovement: String = "Free movement",
+    val movementName: String = "Movement name (optional)", val movementHint: String = "e.g. Reach to shelf",
+    val mark: String = "Mark", val save: String = "Save", val discard: String = "Discard",
+    val summary: String = "Summary", val duration: String = "Duration", val marks: String = "Marks",
+    val rangeOfMotion: String = "Range of motion", val angleChart: String = "Angle chart", val timeline: String = "Timeline",
+    val freeHint: String = "Let the patient move freely. Start records every joint angle of the part; Mark adds a moment to the timeline.",
+    val waitForPart: String = "Waiting for the body part to be in view…",
 ) {
     fun part(p: BodyPart, lang: Lang) = if (lang == Lang.TR) p.labelTr else p.label
 
@@ -108,6 +118,7 @@ data class Strings(
             saveSession = "Seansı kaydet", retrySquat = "Derin çömelmeyi tekrarla", startOver = "Baştan başla",
             squatSession = "Çömelme · tekstil sensörler",
             steady = "sabit", captured = "Alındı",
+            swapHands = "Sol/sağ yanlış mı? Değiştir", swapOn = "değiştirildi",
             checkForUpdates = "Güncellemeleri denetle", checking = "Denetleniyor…",
             upToDate = "Güncel · %s", updateAvailable = "%s güncellemesi var",
             install = "Yükle", downloading = "İndiriliyor %d%%",
@@ -121,6 +132,13 @@ data class Strings(
             newSession = "Yeni seans", noSessionsYet = "Henüz seans yok",
             patient = "Hasta", whatToMeasure = "Ne ölçülecek",
             selectPatient = "Önce bir hasta ekleyin",
+            type = "Tür", freeMovement = "Serbest hareket",
+            movementName = "Hareket adı (isteğe bağlı)", movementHint = "örn. Rafa uzanma",
+            mark = "İşaretle", save = "Kaydet", discard = "Vazgeç",
+            summary = "Özet", duration = "Süre", marks = "İşaretler",
+            rangeOfMotion = "Hareket açıklığı", angleChart = "Açı grafiği", timeline = "Zaman çizelgesi",
+            freeHint = "Hasta serbestçe hareket etsin. Başla bölgenin tüm eklem açılarını kaydeder; İşaretle zaman çizelgesine bir an ekler.",
+            waitForPart = "Vücut bölgesinin görünmesi bekleniyor…",
         )
         fun of(lang: Lang) = if (lang == Lang.TR) TR else EN
     }
