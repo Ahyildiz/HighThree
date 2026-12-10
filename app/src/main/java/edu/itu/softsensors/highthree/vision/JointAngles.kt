@@ -230,6 +230,10 @@ object HandCalibration {
     /** Settings key for a hand part ("HAND_L"/"HAND_R"), null for limbs. */
     fun key(part: BodyPart): String? = if (part.isHand) part.name else null
 
+    /** Fingers (of 5) whose joints all have a user value in [points] (Settings summary). */
+    fun fingersCovered(points: Map<String, Float>?): Int =
+        if (points.isNullOrEmpty()) 0 else BodyPart.HAND_L.channels.count { ch -> ch.jointIds.all { it in points } }
+
     /** Readings may go this far past the anatomical fist angle (no linear run-away to a flat 120). */
     const val OVERSHOOT = 15f
     /** A user open value further than this from the default open is ignored for that joint. */

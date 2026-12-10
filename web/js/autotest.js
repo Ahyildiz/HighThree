@@ -151,6 +151,74 @@ async function tourFlow() {
   await waitScreen('home');
 }
 
+/** Home -> Devices -> Textile glove (Forget if paired) -> Pair <side> -> Later -> Home. */
+async function pairGlove(side) {
+  await tap('[data-act="go"][data-v="devices"]'); await waitScreen('devices');
+  await tap('[data-test="glove"]'); await waitScreen('glove');
+  if (q('[data-act="forget"]')) { await tap('[data-act="forget"]'); await waitScreen('devices'); await tap('[data-test="glove"]'); await waitScreen('glove'); }
+  await tap('[data-act="go"][data-v="pairSide"]'); await waitScreen('pairSide');
+  await tap(`[data-act="pickSide"][data-v="${side}"]`);
+  await tap('[data-act="pair"]'); await waitScreen('paired', 8000);
+  await tap('[data-act="later"]'); await waitScreen('home');
+}
+
+/** Guided calibration pose loop (pose screen -> results); mirror = left hand (mirrored clip + landmarks). */
+async function poseLoop(mirror) {
+  const sh = mirror ? async () => {} : shot;
+  let mirrorChecked = false;
+  const caps = [];
+  let warned = null, retried = null;
+  for (let guard = 0; guard < 9 && screen() !== 'results'; guard++) {
+    await waitScreen('pose');
+    await waitFor(() => q('#cam video') && q('#cam video').readyState >= 2, 'video ready', 8000);
+    const title = text('[data-test="pose-title"]');
+    if (!caps.length) await sh('06_pose_open'); if (caps.length === 3) await sh('07_pose_pinch');
+    if (!mirrorChecked) {
+      mirrorChecked = true;
+      const f = internals.SCREENS.pose.feed;
+      await waitFor(() => f.rows[f.idx], 'first tracked frame', 4000);
+      const fr = f.data.frames[f.idx], src = LM.get(f.clip).frames[f.idx];
+      const dx = Math.max(...[...Array(21).keys()].map((k) => Math.abs(fr[3][k * 3] - (mirror ? 1 - src[3][k * 3] : src[3][k * 3]))));
+      const mirrored = f.video.style.transform === 'scaleX(-1)';
+      check(mirrored === mirror && dx < 1e-9 && f.rows[f.idx].side === (mirror ? 'LEFT' : 'RIGHT'),
+        `${mirror ? 'left hand: video mirrored (scaleX(-1)), skeleton x = 1 − x of the recording' : 'right hand: video not mirrored, skeleton = recording'}, side ${f.rows[f.idx].side}`);
+    }
+    const ev = nextCapture();
+    const tc = performance.now();
+    await tap('[data-act="capture"]');
+    const r = await Promise.race([ev, sleep(15000).then(() => {
+      const f = internals.SCREENS.pose.feed; const v = f?.video;
+      throw new Error(`capture timeout on "${title}" (feed t=${f?.t} frames=${f?.frames} cap=${JSON.stringify(f?.cap && { ...f.cap, resolve: 0 })} video t=${v?.currentTime} paused=${v?.paused} rs=${v?.readyState} seeking=${v?.seeking} err=${v?.error?.code})`);
+    })]);
+    const vals = FINGERS.map((f) => `${f} ${Math.round(r.per[f].mean)}°/r${Math.round(r.per[f].range)}`).join(' ');
+    log(`capture "${title}" (${r.step}${r.retry ? `, retry ${r.retry}` : ''}) -> ${r.out}${r.bad.length ? ` [${r.bad.join(',')}]` : ''} in ${Math.round(performance.now() - tc)} ms · ${vals}`);
+    caps.push(r);
+    if (r.out === 'warning') {
+      warned = r;
+      await waitScreen('warning');
+      check(r.step === 'pinch' && r.bad.length === 1 && r.bad[0] === 'index', 'warning raised on the index finger during the pinch (expected)');
+      check(/Check your index finger/.test(text('[data-test="warn-title"]')) && /other four readings were kept/i.test(text('.col')), 'warning screen names the finger, four readings kept');
+      await sh('08_warning');
+      await tap('[data-act="go"][data-v="warnDetail"]'); await waitScreen('warnDetail');
+      await sh('09_inspect');
+      check(!!q('[data-test="trace"] svg polyline') && /moved/.test(text('[data-test="trace"]')), 'Inspect: index trace over the hold with the "moved" mark');
+      await tap('[data-act="back"]'); await waitScreen('warning');
+      await tap('[data-act="retryOnly"]'); await waitScreen('pose');
+      check(/Retry index only/.test(text('[data-test="pose-title"]')), 'retry screen: "Retry index only"');
+    } else if (r.retry) {
+      retried = r;
+      check(r.out === 'next' && r.bad.length === 0, 'index retry passes (retry clip)');
+    } else {
+      check(r.out === 'next' || r.out === 'done', `pose ${r.step} captured`);
+    }
+    if (r.out === 'next' || r.out === 'done') await waitFor(() => screen() !== 'pose' || !internals.SCREENS.pose.busy, 'next step', 4000);
+  }
+  await waitScreen('results', 6000);
+  check(!!warned, `${mirror ? 'left hand: ' : ''}pinch warning happened`);
+  check(!!retried, `${mirror ? 'left hand: ' : ''}retry happened`);
+  return { caps };
+}
+
 export async function run() {
   try {
     await boot.ready;
@@ -198,46 +266,7 @@ export async function run() {
     await tap('[data-act="prepStart"]'); await waitScreen('camera');
     check(/pre-recorded video/.test(text('.col')), 'Camera access explains the recorded feed');
     await tap('[data-act="allowCam"]'); await waitScreen('pose');
-    const caps = [];
-    let warned = null, retried = null;
-    for (let guard = 0; guard < 9 && screen() !== 'results'; guard++) {
-      await waitScreen('pose');
-      await waitFor(() => q('#cam video') && q('#cam video').readyState >= 2, 'video ready', 8000);
-      const title = text('[data-test="pose-title"]');
-      if (!caps.length) await shot('06_pose_open'); if (caps.length === 3) await shot('07_pose_pinch');
-      const ev = nextCapture();
-      const tc = performance.now();
-      await tap('[data-act="capture"]');
-      const r = await Promise.race([ev, sleep(15000).then(() => {
-        const f = internals.SCREENS.pose.feed; const v = f?.video;
-        throw new Error(`capture timeout on "${title}" (feed t=${f?.t} frames=${f?.frames} cap=${JSON.stringify(f?.cap && { ...f.cap, resolve: 0 })} video t=${v?.currentTime} paused=${v?.paused} rs=${v?.readyState} seeking=${v?.seeking} err=${v?.error?.code})`);
-      })]);
-      const vals = FINGERS.map((f) => `${f} ${Math.round(r.per[f].mean)}°/r${Math.round(r.per[f].range)}`).join(' ');
-      log(`capture "${title}" (${r.step}${r.retry ? `, retry ${r.retry}` : ''}) -> ${r.out}${r.bad.length ? ` [${r.bad.join(',')}]` : ''} in ${Math.round(performance.now() - tc)} ms · ${vals}`);
-      caps.push(r);
-      if (r.out === 'warning') {
-        warned = r;
-        await waitScreen('warning');
-        check(r.step === 'pinch' && r.bad.length === 1 && r.bad[0] === 'index', 'warning raised on the index finger during the pinch (expected)');
-        check(/Check your index finger/.test(text('[data-test="warn-title"]')) && /other four readings were kept/i.test(text('.col')), 'warning screen names the finger, four readings kept');
-        await shot('08_warning');
-        await tap('[data-act="go"][data-v="warnDetail"]'); await waitScreen('warnDetail');
-        await shot('09_inspect');
-        check(!!q('[data-test="trace"] svg polyline') && /moved/.test(text('[data-test="trace"]')), 'Inspect: index trace over the hold with the "moved" mark');
-        await tap('[data-act="back"]'); await waitScreen('warning');
-        await tap('[data-act="retryOnly"]'); await waitScreen('pose');
-        check(/Retry index only/.test(text('[data-test="pose-title"]')), 'retry screen: "Retry index only"');
-      } else if (r.retry) {
-        retried = r;
-        check(r.out === 'next' && r.bad.length === 0, 'index retry passes (retry clip)');
-      } else {
-        check(r.out === 'next' || r.out === 'done', `pose ${r.step} captured`);
-      }
-      if (r.out === 'next' || r.out === 'done') await waitFor(() => screen() !== 'pose' || !internals.SCREENS.pose.busy, 'next step', 4000);
-    }
-    await waitScreen('results', 6000);
-    check(!!warned, 'pinch warning happened');
-    check(!!retried, 'retry happened');
+    const { caps: rightCaps } = await poseLoop(false);
     log(`flow 2+3 (poses, warning, retry) ${Math.round(performance.now() - t)} ms`);
 
     // ---- 3/4. results, change patient, save, reopen
@@ -260,10 +289,33 @@ export async function run() {
     check(/Check your index/.test(tl) && /Index retry passed/.test(tl) && /Saved for P-12/.test(tl), 'timeline: warning, retry, save');
     log(`flow 4 (save + reopen) ${Math.round(performance.now() - t)} ms`);
 
-    // ---- 5. patients: compare + add
+    // ---- 4L. left hand = mirrored recording: pair Left -> calibrate (pinch warning on the index) -> retry -> save
     t = performance.now();
     await tap('[data-act="back"]'); await waitScreen('sessions');
+    await tap('[data-act="tab"][data-v="home"]'); await waitScreen('home');
+    await pairGlove('LEFT');
+    check(/Left hand · 5 sensors online/.test(text('.card')), 'Home: glove paired for the left hand');
+    await tap('[data-act="startCal"]'); await waitScreen('prepare');
+    check(!!q('.chip.sel[data-v="LEFT"]'), 'Preparation: Left hand chip selected');
+    await tap('[data-act="prepStart"]');
+    await waitFor(() => screen() === 'camera' || screen() === 'pose', 'camera or pose screen');
+    if (screen() === 'camera') { check(/mirrored for the left hand/.test(text('.col')), 'Camera access: feed mirrored for the left hand'); await tap('[data-act="allowCam"]'); }
+    await waitScreen('pose');
+    const { caps: leftCaps } = await poseLoop(true);
+    check(text('[data-test="results-count"]') === '5 of 5 passed' && /Textile glove · Left hand/.test(text('.col')), 'left hand: Results 5 of 5 passed after the index retry');
+    const dmax = Math.max(...leftCaps.flatMap((c, i) => FINGERS.map((f) => Math.abs(c.per[f].mean - (rightCaps[i]?.per[f].mean ?? NaN)))));
+    check(leftCaps.length === rightCaps.length && dmax < 0.5, `left-hand angles equal the right-hand ones (max |Δ| ${r1(dmax)}°)`);
+    await tap('[data-act="saveCal"]'); await waitScreen('session');
+    await tap('[data-test="to-sessions"]'); await waitScreen('sessions');
+    const lrow = text('[data-test="session-row"]');
+    check(/Hand L · Calibration 5\/5/.test(lrow), `Sessions: left-hand record "${lrow.slice(0, 50)}"`);
+    log(`flow 4L (left hand, mirrored) ${Math.round(performance.now() - t)} ms`);
+    // back to the right hand for the remaining flows
+    await tap('[data-act="tab"][data-v="home"]'); await waitScreen('home');
+    await pairGlove('RIGHT');
     await tap('[data-act="tab"][data-v="patients"]'); await waitScreen('patients');
+    // ---- 5. patients: compare + add
+    t = performance.now();
     await tap('[data-test="patient-P-07"]'); await waitScreen('patient');
     await tap('[data-test="compare"]'); await waitScreen('compare');
     await shot('12_compare');
@@ -311,6 +363,13 @@ export async function run() {
     check(vals.length === 5 && vals.every((v) => /°$/.test(v)), 'Track shows 5 live channel readings');
     const mt = mathTimes.slice();
     log(`live maths (all feeds): ${mt.length} frames, ${r1(mt.reduce((a, b) => a + b, 0) / mt.length * 1000)} µs avg, p95 ${r1(pct(mt, 0.95) * 1000)} µs`);
+    // Track › Hand L -> mirrored feed, label Left, live readings
+    await tap('[data-act="trackPart"][data-v="HAND_L"]');
+    await waitFor(() => internals.SCREENS.track.feed?.mirror && /^Hand L · /.test(text('#tstate')) && [...document.querySelectorAll('#agrid .val')].every((e) => /°$/.test(e.textContent)), 'Track Hand L tracking', 6000);
+    check(q('#cam video').style.transform === 'scaleX(-1)', `Track › Hand L: mirrored feed, "${text('#tstate')}", 5 readings`);
+    await tap('[data-act="trackPart"][data-v="AUTO"]');
+    check(internals.SCREENS.track.feed?.mirror === true, 'Track › Auto keeps the last selected hand (left)');
+    await tap('[data-act="trackPart"][data-v="HAND_R"]');
     // Track › Leg -> the squat demo link
     await tap('[data-act="trackPart"][data-v="LEG_R"]');
     await tap('[data-test="squat-link"]'); await waitScreen('squatIntro');

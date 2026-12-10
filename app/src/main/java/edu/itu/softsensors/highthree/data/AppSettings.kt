@@ -35,6 +35,8 @@ data class AppSettings(
     val handZero: Map<String, Map<String, Float>> = emptyMap(),
     /** User's fist raw joint values, same keys. */
     val handFist: Map<String, Map<String, Float>> = emptyMap(),
+    /** Last calibration time per hand key (epoch ms), shown in Settings. */
+    val handCalibratedAt: Map<String, Long> = emptyMap(),
 )
 
 /** Settings persisted as JSON in filesDir/settings.json. Pass a plain directory so it is JVM-testable. */

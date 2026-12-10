@@ -2,7 +2,7 @@
 // looked up (requestVideoFrameCallback, else rAF), the 21-point overlay is drawn on a canvas on top, and the app's angle
 // maths runs on it live. Every landmark frame from the clip start is processed in order (catch-up), so the One-Euro
 // filter / ThumbDepthGate state is identical at 1x and 2x playback and after seeks.
-import { AngleProcessor, handFromFrame, Cal, channelsOf, EDGES } from './handmath.js';
+import { AngleProcessor, handFromFrame, mirrorFrame, Cal, channelsOf, EDGES } from './handmath.js';
 
 export const LM = new Map();          // clip -> landmark json
 export const mathTimes = [];          // ms per processed frame (self-test)
@@ -23,6 +23,12 @@ export async function loadLandmarks(names) {
   return performance.now() - t0;
 }
 
+const MIRRORED = new Map();          // clip -> landmark json mirrored horizontally (left hand)
+export function mirroredData(clip) {
+  if (!MIRRORED.has(clip)) { const d = LM.get(clip); if (d) MIRRORED.set(clip, { ...d, mirrored: true, frames: d.frames.map(mirrorFrame) }); }
+  return MIRRORED.get(clip);
+}
+
 export function channelsFor(row, cal) {
   if (!row) return null;
   return channelsOf(Cal.apply(row.rawValues, cal || Cal.DEFAULTS));
@@ -30,9 +36,9 @@ export function channelsFor(row, cal) {
 
 export class Feed {
   /** host = a .cam element; clip = name in media/ and landmarks/. */
-  constructor(host, clip, { onFrame = null, highlight = null } = {}) {
-    this.host = host; this.clip = clip; this.onFrame = onFrame; this.highlight = highlight;
-    this.data = LM.get(clip);
+  constructor(host, clip, { onFrame = null, highlight = null, mirror = false } = {}) {
+    this.host = host; this.clip = clip; this.onFrame = onFrame; this.highlight = highlight; this.mirror = !!mirror;
+    this.data = mirror ? mirroredData(clip) : LM.get(clip);
     this.fps = this.data?.fps || 30;
     this.proc = new AngleProcessor(settings.smoothing);
     this.rows = []; this.next = 0; this.idx = -1; this.cap = null; this.frames = 0; this.alive = true;
@@ -41,8 +47,9 @@ export class Feed {
     v.muted = true; v.defaultMuted = true; v.playsInline = true; v.loop = true; v.autoplay = true; v.preload = 'auto';
     v.setAttribute('muted', ''); v.setAttribute('playsinline', '');
     v.src = `media/${clip}.mp4`;
+    if (this.mirror) { v.style.transform = 'scaleX(-1)'; v.dataset.mirrored = '1'; }   // left hand = the right-hand clip mirrored
     this.canvas = document.createElement('canvas');
-    const lbl = document.createElement('div'); lbl.className = 'feedlabel'; lbl.textContent = 'Recorded camera feed (demo)';
+    const lbl = document.createElement('div'); lbl.className = 'feedlabel'; lbl.textContent = this.mirror ? 'Recorded feed · mirrored (left hand)' : 'Recorded camera feed (demo)';
     host.prepend(v, this.canvas, lbl);
     v.addEventListener('loadedmetadata', () => { v.playbackRate = settings.rate; });
     v.playbackRate = settings.rate;

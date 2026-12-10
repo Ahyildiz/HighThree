@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>High Three Demo</title>
 <meta name="description" content="Interactive browser copy of the High Three Android app (HCI BLG 551E, Project 3). The camera feed is a recorded video with real MediaPipe hand landmarks.">
-<link rel="stylesheet" href="styles.css?v=20261210c">
+<link rel="stylesheet" href="styles.css?v=20261210d">
 </head>
 <body>
 <div class="stage">
@@ -17,16 +17,18 @@
   </div>
   <aside class="caption">
     <h1><b>///</b>High Three</h1>
-    <p>An interactive copy of our Android app for the HCI BLG 551E Project 3 report. Click through it as you would on the phone. The demo flow is listed below.</p>
-    <p>The <b>camera feed is a recorded video</b> of a real hand. The hand landmarks come from MediaPipe Hand Landmarker (the app's own model), run offline on every frame of that video. The page looks up the frame on screen, draws the overlay and computes the joint angles live with the app's own maths, ported to JavaScript. The <b>textile glove, patients and P-07's past sessions are sample data</b>.</p>
-    <p class="small">Flow: Devices › Textile glove › Pair (Right hand) › Later › Home › Start calibration › five poses (the pinch warns on the index finger) › Inspect › Retry index only › Results › Change patient P-12 › Save › Sessions. Also try Patients › P-07 › Compare, + Patient, and Track. <b>Wearable demo:</b> Devices › Textile leg sleeve (or Home › Wearable demo) replays a real squat recorded with capacitive knee and hip sensors: calibrate with two poses, then compare the sensor with the camera and skin markers.</p>
+    <p>Interactive copy of our Android app (HCI BLG 551E, Project 3). The camera is a recorded video; joint angles are computed live in your browser.</p>
     <button class="tourbtn" id="tourBtn" type="button" data-test="tour-btn"><span class="tb-ico">▶</span><span><b>Wearable demo — Textile knee &amp; hip sensors</b><small>Textile leg sleeve · 2 sensors · recorded</small></span></button>
     <a href="#" class="tourstop" id="tourStop" hidden>■ Stop</a>
+    <div class="try" data-test="try"><b>Try</b>
+      <ul><li>Calibrate a hand (Home › Start calibration)</li><li>Patients › P-07 › Compare</li><li>Track: live hand angles</li></ul></div>
     <button class="btn secondary" id="resetDemo">Reset demo</button>
+    <p class="links"><a href="https://github.com/Ahyildiz/HighThree" target="_blank" rel="noopener">GitHub repo</a> · <a href="https://github.com/Ahyildiz/HighThree/releases/latest" target="_blank" rel="noopener">Android APK</a></p>
+    <p class="small">Left hand = the same recording mirrored. Patients and past sessions are sample data.</p>
   </aside>
 </div>
 <pre id="autotest"></pre>
-<script type="importmap">{"imports":{"./js/app.js":"./js/app.js?v=20261210c","./js/feed.js":"./js/feed.js?v=20261210c","./js/handmath.js":"./js/handmath.js?v=20261210c","./js/squat.js":"./js/squat.js?v=20261210c","./js/autotest.js":"./js/autotest.js?v=20261210c","./js/tour.js":"./js/tour.js?v=20261210c"}}</script>
-<script type="module" src="js/app.js?v=20261210c"></script>
+<script type="importmap">{"imports":{"./js/app.js":"./js/app.js?v=20261210d","./js/feed.js":"./js/feed.js?v=20261210d","./js/handmath.js":"./js/handmath.js?v=20261210d","./js/squat.js":"./js/squat.js?v=20261210d","./js/autotest.js":"./js/autotest.js?v=20261210d","./js/tour.js":"./js/tour.js?v=20261210d"}}</script>
+<script type="module" src="js/app.js?v=20261210d"></script>
 </body>
 </html>

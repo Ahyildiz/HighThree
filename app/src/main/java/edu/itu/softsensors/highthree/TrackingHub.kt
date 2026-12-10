@@ -104,6 +104,8 @@ class TrackingHub(private val engine: LandmarkEngine, private val settings: Sett
             st.copy(
                 handZero = if (v.open.isEmpty()) st.handZero - key else st.handZero + (key to v.open),
                 handFist = if (v.fist.isEmpty()) st.handFist - key else st.handFist + (key to v.fist),
+                handCalibratedAt = if (v.open.isEmpty() && v.fist.isEmpty()) st.handCalibratedAt - key
+                    else st.handCalibratedAt + (key to System.currentTimeMillis()),
             )
         }
         processor.resetRom()
@@ -128,7 +130,13 @@ class TrackingHub(private val engine: LandmarkEngine, private val settings: Sett
     /** Back to the default calibration for one hand (Settings). */
     fun resetCalibration(part: BodyPart) {
         val key = HandCalibration.key(part) ?: return
-        settings.update { it.copy(handZero = it.handZero - key, handFist = it.handFist - key) }
+        settings.update { it.copy(handZero = it.handZero - key, handFist = it.handFist - key, handCalibratedAt = it.handCalibratedAt - key) }
+        processor.resetRom()
+    }
+
+    /** Back to the default calibration for both hands (Settings global Reset). */
+    fun resetAllCalibration() {
+        settings.update { it.copy(handZero = emptyMap(), handFist = emptyMap(), handCalibratedAt = emptyMap()) }
         processor.resetRom()
     }
 

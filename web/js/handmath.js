@@ -85,6 +85,19 @@ export function handFromFrame(fr, imageMirrored = false) {
     rightHandedGeometry: (side === 'RIGHT') === imageMirrored };
 }
 
+/**
+ * Horizontal mirror of a landmark frame (the recording shows a right hand; mirrored it is a left hand): image x -> 1 - x,
+ * world x -> -x and the MediaPipe label swapped, so handFromFrame yields side LEFT with the matching chirality and the
+ * angles come out exactly as for the un-mirrored hand.
+ */
+export function mirrorFrame(fr) {
+  if (!fr || fr[1] == null) return fr;
+  const img = fr[3].slice(), world = fr[4] ? fr[4].slice() : fr[4];
+  for (let k = 0; k < img.length; k += 3) img[k] = 1 - img[k];
+  if (world) for (let k = 0; k < world.length; k += 3) world[k] = -world[k];
+  return [fr[0], fr[1].toLowerCase() === 'left' ? 'Right' : 'Left', fr[2], img, world];
+}
+
 /** JointAngles.compute for a hand: raw joint values (degrees). */
 export function computeJoints(hand) {
   const p = hand.world && hand.world.length === 63 ? hand.world : hand.img;

@@ -68,28 +68,40 @@ fun SettingsScreen(onWearable: () -> Unit) {
             HtCard {
                 Eyebrow(s.handCalibration)
                 Text(s.handCalibrationHint, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                // one compact row per hand; the card wraps its content (the old full-width Reset
+                // button squeezed the text column to zero width, which showed as a tall empty box)
+                var anyCalibrated = false
                 for (hp in listOf(edu.itu.softsensors.highthree.vision.BodyPart.HAND_L, edu.itu.softsensors.highthree.vision.BodyPart.HAND_R)) {
                     val open = st.handZero[hp.name]?.isNotEmpty() == true
                     val fist = st.handFist[hp.name]?.isNotEmpty() == true
-                    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    val cal = open || fist
+                    if (cal) anyCalibrated = true
+                    Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(s.part(hp, st.language), style = MaterialTheme.typography.bodyLarge)
-                            Text(
-                                "${s.calOpen}: ${if (open) s.calCustom else s.calDefault} · ${s.calFist}: ${if (fist) s.calCustom else s.calDefault}",
-                                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            if (fist) {
-                                // joints whose captured fist failed the span check fall back to the default span
-                                val v = edu.itu.softsensors.highthree.vision.HandCalibration.validate(st.handZero[hp.name], st.handFist[hp.name])
-                                Text(
-                                    "${s.calFist}: ${v.fist.size}/${v.total} ${s.calJointsUsed}",
-                                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
+                            val line = if (!cal) s.notCalibrated else {
+                                val hc = edu.itu.softsensors.highthree.vision.HandCalibration
+                                val v = hc.validate(st.handZero[hp.name], st.handFist[hp.name])
+                                val date = st.handCalibratedAt[hp.name]?.let {
+                                    " " + java.text.SimpleDateFormat("d MMM", if (st.language == Lang.TR) java.util.Locale("tr") else java.util.Locale.ENGLISH)
+                                        .format(java.util.Date(it))
+                                } ?: ""
+                                "${s.calibrated}$date · ${s.calOpen} ${hc.fingersCovered(v.open)}/5 · ${s.calFist} ${hc.fingersCovered(v.fist)}/5 ${s.fingers}"
                             }
+                            Text(
+                                line, style = MaterialTheme.typography.bodyMedium, maxLines = 2,
+                                color = if (cal) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                            )
                         }
-                        edu.itu.softsensors.highthree.ui.components.SecondaryButton(s.calReset, { c.hub.resetCalibration(hp) }, enabled = open || fist)
+                        if (cal) androidx.compose.material3.TextButton(onClick = { c.hub.resetCalibration(hp) }) {
+                            Text(s.calReset, style = MaterialTheme.typography.labelLarge, color = Accent)
+                        }
                     }
                 }
+                androidx.compose.material3.OutlinedButton(
+                    onClick = { c.hub.resetAllCalibration() }, enabled = anyCalibrated,
+                    modifier = Modifier.padding(top = 10.dp),
+                ) { Text(s.resetAll, style = MaterialTheme.typography.labelLarge) }
             }
             HtCard {
                 Eyebrow(s.theme)

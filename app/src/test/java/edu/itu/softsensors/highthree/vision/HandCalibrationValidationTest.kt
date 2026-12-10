@@ -16,6 +16,13 @@ class HandCalibrationValidationTest {
     private fun defaultOpen() = D.mapValues { it.value.open }
     private fun defaultFist() = D.mapValues { it.value.fist }
 
+    @Test fun fingersCoveredCountsFullyCalibratedFingers() {
+        assertEquals(0, HandCalibration.fingersCovered(null))
+        assertEquals(5, HandCalibration.fingersCovered(defaultOpen()))
+        assertEquals(4, HandCalibration.fingersCovered(defaultOpen() - "index_dip"))
+        assertEquals(1, HandCalibration.fingersCovered(mapOf("thumb_mcp" to 1f, "thumb_ip" to 2f, "index_mcp" to 3f)))
+    }
+
     @Test fun medianIgnoresSingleOutlierFrame() {
         val frames = List(9) { i -> mapOf("ring_pip" to 20f + (i % 3), "thumb_ip" to 30f) } +
             listOf(mapOf("ring_pip" to 140f, "thumb_ip" to Float.NaN))

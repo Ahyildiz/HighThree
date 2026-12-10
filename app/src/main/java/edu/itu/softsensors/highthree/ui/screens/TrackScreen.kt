@@ -17,7 +17,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuAnchorType
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -38,7 +43,6 @@ import edu.itu.softsensors.highthree.ui.components.CameraView
 import edu.itu.softsensors.highthree.ui.components.Eyebrow
 import edu.itu.softsensors.highthree.ui.components.HtCard
 import edu.itu.softsensors.highthree.ui.components.PrimaryButton
-import edu.itu.softsensors.highthree.ui.components.RadioChips
 import edu.itu.softsensors.highthree.ui.components.SecondaryButton
 import edu.itu.softsensors.highthree.ui.components.StatusDot
 import edu.itu.softsensors.highthree.ui.components.TabHeader
@@ -91,10 +95,9 @@ fun TrackScreen(onGuided: () -> Unit, onRecord: () -> Unit, onWearableDemo: () -
                 )
             }
             frame.error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
-            RadioChips(
-                options = BodyPart.SELECTABLE, selected = settings.selectedPart, label = { s.part(it, lang) },
-                onSelect = { p -> c.settings.update { it.copy(selectedPart = p) } },
-            )
+            BodyPartDropdown(settings.selectedPart, s.bodyPart, { s.part(it, lang) }) { p ->
+                c.settings.update { it.copy(selectedPart = p) }
+            }
             if (settings.selectedPart.isLeg || angles.part?.isLeg == true) {
                 // legs link to the recorded textile-sensor squat
                 Text(
@@ -126,6 +129,30 @@ fun TrackScreen(onGuided: () -> Unit, onRecord: () -> Unit, onWearableDemo: () -
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(8.dp))
+        }
+    }
+}
+
+/** Body-part picker as one full-width dropdown (replaces the 8 radio chips). */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun BodyPartDropdown(selected: BodyPart, title: String, label: (BodyPart) -> String, onSelect: (BodyPart) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }, modifier = Modifier.fillMaxWidth()) {
+        OutlinedTextField(
+            value = label(selected), onValueChange = {}, readOnly = true, singleLine = true,
+            label = { Text(title) },
+            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+            modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable),
+        )
+        ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            BodyPart.SELECTABLE.forEach { p ->
+                DropdownMenuItem(
+                    text = { Text(label(p), color = if (p == selected) Accent else MaterialTheme.colorScheme.onSurface) },
+                    onClick = { onSelect(p); expanded = false },
+                    contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
+                )
+            }
         }
     }
 }

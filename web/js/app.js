@@ -403,8 +403,8 @@ SCREENS.prepare = {
       ${card(`${eyebrow('Glove side')}<div class="mt8">${chips([['LEFT', 'Left hand'], ['RIGHT', 'Right hand']], side, 'prepSide')}</div>
         <div class="b-md mt8">${store.device.paired ? `Textile glove paired for the ${sideName(store.device.side).toLowerCase()}.` : 'No glove paired: camera-only calibration.'}</div>`)}
       ${card(`<div class="prepstep"><div class="num">1</div><div><div class="t-md">Wear</div><div class="b-md">Put the glove on the ${sideName(side).toLowerCase()}, sensors on the back of the fingers.</div></div></div>`)}
-      ${card(`<div class="prepstep"><div class="num">2</div><div><div class="t-md">Position phone</div><div class="b-md">Place the phone on a stand ~40 cm away so the wrist and all five fingertips are visible, palm towards the camera.</div></div></div><div class="mt12">${placementSvg}</div>`)}
-      ${card(`<div class="prepstep"><div class="num">3</div><div><div class="t-md">Follow five poses</div><div class="b-md">Tap Capture and hold each pose still for 1.5 s. If one finger moves, only that finger is repeated.</div></div></div>`)}
+      ${card(`<div class="prepstep"><div class="num">2</div><div><div class="t-md">Position phone</div><div class="b-md">Stand ~40 cm away; wrist and all five fingertips in view.</div></div></div><div class="mt12">${placementSvg}</div>`)}
+      ${card(`<div class="prepstep"><div class="num">3</div><div><div class="t-md">Follow five poses</div><div class="b-md">Hold each pose still for 1.5 s; a moved finger is redone alone.</div></div></div>`)}
       ${card(`${eyebrow('Poses')}${STEPS.map((st, i) => `<div class="b-lg mt4">${i + 1}&nbsp;&nbsp;${esc(st.name)}</div>`).join('')}`)}
       ${btn(s().start, 'prepStart')}
     </div>`;
@@ -415,10 +415,9 @@ SCREENS.camera = {
   html() {
     return backBar(s().cameraAccess) + `<div class="col" style="padding:4px 20px">
       ${card(`${eyebrow('Before tracking')}<div class="h-lg mt8">Keep your ${sideName(G?.side || 'RIGHT').toLowerCase()} in view</div>
-        <div class="b-md mt8">High Three uses the camera to find the hand and to measure finger angles. Frames are processed on the phone and are never stored or uploaded.</div>`)}
-      ${card(`${eyebrow('In this browser demo')}<div class="b-lg mt4">No webcam is used. The camera feed is a <b>pre-recorded video of a real hand</b>; MediaPipe's hand landmarks were computed offline from every frame and the angles are computed live here.</div>`)}
+        <div class="b-md mt8">Frames stay on the phone; nothing is stored or uploaded.</div>`)}
+      ${card(`${eyebrow('In this browser demo')}<div class="b-lg mt4">No webcam: the feed is a <b>pre-recorded video</b>${G?.side === 'LEFT' ? ', mirrored for the left hand' : ''}.</div>`)}
       ${btn(s().allowCamera, 'allowCam')}
-      <div class="b-md">On a phone, Android asks for permission once. If you denied it before, enable Camera for High Three in Android Settings › Apps.</div>
     </div>`;
   },
 };
@@ -454,7 +453,7 @@ SCREENS.pose = {
     const chipsEl = el.querySelector('#fchips'); const ring = el.querySelector('#ring');
     let n = 0;
     this.feed = new Feed(el.querySelector('#cam'), clip.clip, {
-      highlight: retry,
+      highlight: retry, mirror: G.side === 'LEFT',
       onFrame: (row) => {
         if (++n % 3 && !this.busy) return;
         chipsEl.innerHTML = fingerChips(step, channelsFor(row, G.cal), retry);
@@ -684,18 +683,20 @@ SCREENS.track = {
     const ids = () => (this.all ? JOINTS.map((j) => j.id) : FINGERS);
     const label = (id) => { const [f, j] = id.split('_'); return j ? `${cap1(FLABEL[f])} ${j.toUpperCase()}` : cap1(FLABEL[f]); };
     let n = 0;
+    // Left hand = the right-hand clip mirrored; Auto shows whichever hand was selected last.
+    const left = this.part === 'HAND_L' || ((!this.part || this.part === 'AUTO') && this.lastHand === 'HAND_L');
     this.feed = new Feed(el.querySelector('#cam'), CLIPS.track, {
+      mirror: left,
       onFrame: (row) => {
         const now = performance.now(); this.fpsT.push(now); while (this.fpsT.length && now - this.fpsT[0] > 1000) this.fpsT.shift();
-        const sideOk = this.part !== 'HAND_L' && this.part !== 'LEG_R';
-        const inView = !!row && sideOk;
+        const inView = !!row && this.part !== 'LEG_R';
         let vals = {};
         if (inView) { const v = Cal.apply(row.rawValues, cal); vals = this.all ? v : channelsOf(v); }
         for (const [k, v] of Object.entries(vals)) { const r = this.rom[k] || (this.rom[k] = [v, v]); r[0] = Math.min(r[0], v); r[1] = Math.max(r[1], v); }
         if (++n % 2) return;
         this.lastFps = this.fpsT.length;
         fpsEl.textContent = `${this.fpsT.length} fps`;
-        st.textContent = `${this.part === 'LEG_R' ? legName() : partName(this.part === 'HAND_L' ? 'LEFT' : 'RIGHT')} · ${inView ? s().tracking : s().notInView}`;
+        st.textContent = `${this.part === 'LEG_R' ? legName() : partName(row?.side || (left ? 'LEFT' : 'RIGHT'))} · ${inView ? s().tracking : s().notInView}`;
         dotEl.innerHTML = dot(inView ? 'ok' : 'warn');
         grid.innerHTML = ids().map((id) => { const v = vals[id]; const r = this.rom[id]; return `<div class="anglecard"><div class="lbl">${label(id)}</div><div class="val" data-ch="${id}">${f0(v)}</div>${romBar(v, r?.[0], r?.[1], -10, 120)}<div class="b-md">${r ? `ROM ${Math.round(r[0])}–${Math.round(r[1])}° (${Math.round(r[1] - r[0])}°)` : 'ROM —'}</div></div>`; }).join('');
       },
@@ -732,10 +733,10 @@ SCREENS.squatIntro = {
       ${card(`${eyebrow('Device')}<div class="h-lg mt4" data-test="squat-device">${esc(s().legSleeve)}</div>
         <div class="b-md mt4">${esc(s().kneeSensor)} · ${esc(s().hipSensor)} · pF</div>
         <div class="b-md">${esc(m.participant)} · ${(m.video.frames / m.video.fps).toFixed(0)} s · 6 squats · face blurred</div>
-        <div class="b-md">Sensor ↔ video aligned as in the paper: r knee ${m.alignment.r_knee.toFixed(2)}, hip ${m.alignment.r_hip.toFixed(2)}</div>`)}
+`)}
       ${card(`${eyebrow('Steps')}<div class="b-lg mt4">1&nbsp;&nbsp;${esc(s().standUpright)}</div><div class="b-lg mt4">2&nbsp;&nbsp;${esc(s().deepSquat)}</div>
         <div class="b-lg mt4">3&nbsp;&nbsp;Replay: ${esc(s().sensorCalibrated)} vs ${esc(s().cameraMp)} vs ${esc(s().referenceMarkers)}</div>
-        <div class="b-md mt8">Each pose is captured automatically when both sensors are steady for 1.5 s inside it.</div>`)}
+        <div class="b-md mt8">Captured automatically after 1.5 s steady.</div>`)}
       ${btn(s().start, 'squatStart')}
     </div>`;
   },
@@ -954,7 +955,7 @@ const ACTIONS = {
   smoothing: (d) => { feedSettings.smoothing = d.v; render(); },
   resetCal: () => { store.cal = { open: null, fist: null }; save(); render(); toast('Calibration reset to defaults'); },
   resetDemo: () => resetDemo(),
-  trackPart: (d) => { SCREENS.track.part = d.v; render(); },
+  trackPart: (d) => { const T = SCREENS.track; T.part = d.v; if (d.v === 'HAND_L' || d.v === 'HAND_R') T.lastHand = d.v; render(); },
   trackAll: () => { SCREENS.track.all = !SCREENS.track.all; render(); },
   resetRom: () => { SCREENS.track.rom = {}; },
   // wearable demo · squat
