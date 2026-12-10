@@ -37,8 +37,8 @@ android {
         compose = true
     }
     androidResources {
-        // keep .task model files uncompressed so MediaPipe can memory-map them
-        noCompress += listOf("task")
+        // keep .task model files uncompressed so MediaPipe can memory-map them; the squat clip is played via openFd
+        noCompress += listOf("task", "mp4")
     }
     packaging {
         // native libs stay uncompressed + 16 KB zip-aligned in the APK (Android 15+ 16 KB page-size devices)

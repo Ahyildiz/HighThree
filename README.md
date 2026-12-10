@@ -31,6 +31,11 @@ sessions and live tracking.
   retries, save).
 - **Track:** live camera view with a skeleton overlay and joint angles; body part Auto / Hand L/R / Arm L/R / Leg
   L/R; five glove-channel readings or all 14 hand joints; fps and model latency.
+- **Wearable demo · Squat:** a real recording of a textile capacitive leg sleeve (knee + hip sensors) during six
+  squats, replayed in sync with a face-blurred video. A two-pose calibration (stand upright, deep squat; 1.5 s steady
+  hold each, captured automatically) maps each sensor's capacitance to degrees; the live view compares the calibrated
+  sensor, MediaPipe Pose and the skin-marker reference (knee r 0.92 / hip r 0.91 sensor vs markers). Open it from Home
+  or from Track with a leg selected.
 - **EN / TR:** the main labels (tabs, titles, buttons) are available in English and Turkish.
 - **Settings:** language, model (lite/full pose), GPU/CPU delegate, camera, smoothing, and resetting the calibration.
 
@@ -100,7 +105,7 @@ app/                         Android app (Kotlin, Jetpack Compose, CameraX, Medi
   src/main/assets/           MediaPipe models + self-test images
   src/test/                  JVM unit tests + recorded-hand fixtures
 web/                         static browser demo (HTML/CSS/JS, clips, precomputed landmarks)
-web_src/                     tools that produced the web demo (landmark extraction, autotest, screenshots)
+web_src/                     tools that produced the web demo (landmark extraction, squat build, autotest, screenshots)
 tools/                       APK alignment check, calibration-from-CSV, phone helper script
 docs/data/                   joint-angle recordings behind the default calibration and the test fixtures
 docs/screens/                screenshots
@@ -110,6 +115,8 @@ docs/screens/                screenshots
 
 - **Real:** camera tracking, joint angles, calibration, the guided protocol with its warnings and retries, and
   storage of the sessions you save.
+- **Recorded, not live:** the squat demo replays one recorded textile-sensor session (Participant S-01, face
+  blurred); its calibration runs on that recording.
 - **Not built yet:** the textile glove input. The camera-based finger channels stand in for it (`sensor/SensorSource.kt`
   is where the glove source will plug in).
 - **Sample data:** the seeded patients (P-07, P-12, P-18) and, in the web demo, the glove pairing and the past

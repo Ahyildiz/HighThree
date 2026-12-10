@@ -44,6 +44,10 @@ import edu.itu.softsensors.highthree.ui.screens.ResultsScreen
 import edu.itu.softsensors.highthree.ui.screens.SessionDetailScreen
 import edu.itu.softsensors.highthree.ui.screens.SessionsScreen
 import edu.itu.softsensors.highthree.ui.screens.SettingsScreen
+import edu.itu.softsensors.highthree.ui.screens.SquatCalibrateScreen
+import edu.itu.softsensors.highthree.ui.screens.SquatIntroScreen
+import edu.itu.softsensors.highthree.ui.screens.SquatLiveScreen
+import edu.itu.softsensors.highthree.ui.screens.SquatWarningScreen
 import edu.itu.softsensors.highthree.ui.screens.TrackScreen
 import edu.itu.softsensors.highthree.ui.screens.UnderDevelopmentScreen
 import edu.itu.softsensors.highthree.ui.screens.WarningDetailScreen
@@ -60,6 +64,7 @@ object Routes {
     const val PATIENT_ADD = "patient_add"; const val PATIENT = "patient/{id}"; const val COMPARE = "compare/{id}"
     const val SESSION = "session/{id}?saved={saved}"
     const val RECORD = "record"
+    const val SQUAT_INTRO = "squat/intro"; const val SQUAT_CALIB = "squat/calibrate"; const val SQUAT_WARNING = "squat/warning"; const val SQUAT_LIVE = "squat/live"
     fun session(id: String, saved: Boolean = false) = "session/$id?saved=$saved"
 }
 
@@ -109,9 +114,12 @@ fun AppNav(startTab: String? = null) {
         Box(Modifier.fillMaxSize().padding(pad)) {
             NavHost(nav, startDestination = Routes.HOME) {
                 composable(Routes.HOME) {
-                    HomeScreen(onTrack = { nav.tab(Routes.TRACK) }, onSessions = { nav.tab(Routes.SESSIONS) }, onPatients = { nav.tab(Routes.PATIENTS) }, onExercises = { nav.navigate(Routes.UNDER_DEV) })
+                    HomeScreen(
+                        onTrack = { nav.tab(Routes.TRACK) }, onSessions = { nav.tab(Routes.SESSIONS) }, onPatients = { nav.tab(Routes.PATIENTS) },
+                        onExercises = { nav.navigate(Routes.UNDER_DEV) }, onWearableDemo = { nav.navigate(Routes.SQUAT_INTRO) },
+                    )
                 }
-                composable(Routes.TRACK) { TrackScreen(onGuided = { nav.navigate(Routes.PREPARE) }, onRecord = { nav.navigate(Routes.RECORD) }) }
+                composable(Routes.TRACK) { TrackScreen(onGuided = { nav.navigate(Routes.PREPARE) }, onRecord = { nav.navigate(Routes.RECORD) }, onWearableDemo = { nav.navigate(Routes.SQUAT_INTRO) }) }
                 composable(Routes.PATIENTS) { PatientsScreen(onPatient = { nav.navigate("patient/$it") }, onAdd = { nav.navigate(Routes.PATIENT_ADD) }) }
                 composable(Routes.SESSIONS) { SessionsScreen(onSession = { nav.navigate(Routes.session(it)) }) }
                 composable(Routes.SETTINGS) { SettingsScreen(onWearable = { nav.navigate(Routes.UNDER_DEV) }) }
@@ -190,6 +198,10 @@ fun AppNav(startTab: String? = null) {
                                     val saved = c.saveGuided()
                                     if (saved != null) nav.navigate(Routes.session(saved.id, true)) { popUpTo(Routes.TRACK) } else nav.popBackStack()
                                 }
+                                "squat_save" -> {
+                                    val saved = c.squat.save(pid)
+                                    if (saved != null) { c.lastPatient.value = pid; nav.navigate(Routes.session(saved.id, true)) { popUpTo(Routes.SQUAT_INTRO) { inclusive = true } } } else nav.popBackStack()
+                                }
                                 "record_save" -> {
                                     val saved = c.saveRecording(pid)
                                     if (saved != null) nav.navigate(Routes.session(saved.id, true)) { popUpTo(Routes.TRACK) } else nav.popBackStack()
@@ -222,6 +234,33 @@ fun AppNav(startTab: String? = null) {
                     SessionDetailScreen(
                         e.arguments?.getString("id") ?: "", e.arguments?.getBoolean("saved") == true,
                         onBack = { nav.popBackStack() }, onPatient = { nav.navigate("patient/$it") },
+                    )
+                }
+
+                // ---------- wearable demo · squat ----------
+                composable(Routes.SQUAT_INTRO) {
+                    SquatIntroScreen(onBack = { nav.popBackStack() }, onStart = { c.squat.start(); nav.navigate(Routes.SQUAT_CALIB) })
+                }
+                composable(Routes.SQUAT_CALIB) {
+                    if (c.squat.calibrator == null) c.squat.start()
+                    SquatCalibrateScreen(
+                        onBack = { nav.popBackStack(Routes.SQUAT_INTRO, false) },
+                        onWarning = { nav.navigate(Routes.SQUAT_WARNING) { launchSingleTop = true } },
+                        onDone = { nav.navigate(Routes.SQUAT_LIVE) { popUpTo(Routes.SQUAT_CALIB) { inclusive = true } } },
+                    )
+                }
+                composable(Routes.SQUAT_WARNING) {
+                    SquatWarningScreen(
+                        onBack = { nav.popBackStack(Routes.SQUAT_INTRO, false) },
+                        onRetry = { c.squat.retry(); nav.popBackStack(Routes.SQUAT_CALIB, false) },
+                        onStartOver = { c.squat.start(); nav.popBackStack(Routes.SQUAT_CALIB, false) },
+                    )
+                }
+                composable(Routes.SQUAT_LIVE) {
+                    SquatLiveScreen(
+                        onBack = { nav.popBackStack(Routes.SQUAT_INTRO, false) },
+                        onSave = { nav.navigate("picker/squat_save") },
+                        onAgain = { c.squat.start(); nav.navigate(Routes.SQUAT_CALIB) { popUpTo(Routes.SQUAT_INTRO) } },
                     )
                 }
 

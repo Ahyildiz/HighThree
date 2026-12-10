@@ -43,7 +43,7 @@ import edu.itu.softsensors.highthree.vision.BodyPart
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun HomeScreen(onTrack: () -> Unit, onSessions: () -> Unit, onPatients: () -> Unit, onExercises: () -> Unit) {
+fun HomeScreen(onTrack: () -> Unit, onSessions: () -> Unit, onPatients: () -> Unit, onExercises: () -> Unit, onWearableDemo: () -> Unit = {}) {
     val c = LocalContainer.current
     val s = LocalStrings.current
     val lang = LocalLang.current
@@ -114,6 +114,8 @@ fun HomeScreen(onTrack: () -> Unit, onSessions: () -> Unit, onPatients: () -> Un
                 ShortcutRow(s.sessions, "Saved calibrations and recordings", onSessions)
                 HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
                 ShortcutRow(s.patients, "P-07 · P-12 · P-18 and added patients", onPatients)
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
+                ShortcutRow(s.wearableDemoRow, s.legSleeve, onWearableDemo)
                 HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
                 ShortcutRow(s.exercises, s.underDevelopment, onExercises)
             }

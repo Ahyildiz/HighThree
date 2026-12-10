@@ -55,6 +55,8 @@ class AutoTest(private val context: Context, private val c: AppContainer) {
             log("hand_calib " + if (v.isEmpty()) "defaults only (no user points)" else v.entries.joinToString(" | ") { "${it.key}: ${it.value.describe()}" })
         }
 
+        section("squat") { squatSection() }
+
         var im: ImageModeLandmarkers? = null
         section("model_load_ms") {
             val tl = SystemClock.elapsedRealtime()
@@ -229,6 +231,54 @@ class AutoTest(private val context: Context, private val c: AppContainer) {
             ),
         )
         return fps
+    }
+
+    /**
+     * Wearable demo · Squat: opens the demo (assets + video player), runs the two-pose calibration over the
+     * bundled recording (accelerated: data time, every sample in order, exactly what the screen feeds), reports the
+     * captures, r / MAE per joint and timings. Nothing is saved to the patient store.
+     */
+    private suspend fun squatSection() {
+        val t0 = SystemClock.elapsedRealtime()
+        val text = context.assets.open("squat/squat.json").bufferedReader().use { it.readText() }
+        val tRead = SystemClock.elapsedRealtime()
+        val d = edu.itu.softsensors.highthree.calib.SquatData.parse(text)
+        val tParse = SystemClock.elapsedRealtime()
+        log("squat data: ${d.n} samples @ %.2f Hz, %d kB, read %d ms, parse %d ms; alignment offset %.2f s (paper r knee %.3f hip %.3f)".format(
+            d.meta.video.fps, text.length / 1000, tRead - t0, tParse - tRead, d.meta.alignment.offsetS, d.meta.alignment.rKnee, d.meta.alignment.rHip))
+        // video: prepare time of the bundled clip
+        val player = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { edu.itu.softsensors.highthree.ui.screens.SquatPlayer(context, loop = false) }
+        val ok = withTimeoutOrNull(4000) { while (!player.prepared) delay(20); true }
+        log("squat video: ${if (ok == true) "prepared in ${player.prepareMs} ms, duration ${player.durationMs} ms" else "NOT prepared within 4 s"} (${d.meta.video.w}x${d.meta.video.h})")
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { player.release() }
+        // calibration through the same holder the screens use
+        val demo = c.squat
+        val tc = SystemClock.elapsedRealtime()
+        demo.start()
+        var fed = 0
+        for (i in 0 until demo.data.n) {
+            fed++
+            if (demo.feed(i) !is edu.itu.softsensors.highthree.calib.SquatState.Capturing) break
+        }
+        val st = demo.state.value
+        val calMs = SystemClock.elapsedRealtime() - tc
+        val cal = demo.calibrator
+        for (cap in listOfNotNull(cal?.stand, cal?.squat)) {
+            log("squat capture ${cap.pose.id}: at %.2f s (clip), %d samples, knee %.1f pF -> %.1f°, hip %.1f pF -> %.1f°".format(
+                cap.tMs / 1000f, cap.samples, cap.pf.getValue("knee"), cap.deg.getValue("knee"), cap.pf.getValue("hip"), cap.deg.getValue("hip")))
+        }
+        val done = st as? edu.itu.softsensors.highthree.calib.SquatState.Done
+        if (done == null) { log("squat calibration: NOT done (state=${st?.javaClass?.simpleName}) after $fed samples"); return }
+        val tf = SystemClock.elapsedRealtime()
+        val f = demo.fits(done.cal)
+        val fitMs = SystemClock.elapsedRealtime() - tf
+        for (j in edu.itu.softsensors.highthree.calib.SQUAT_JOINTS) {
+            val sf = f.sensor.getValue(j); val cf = f.camera.getValue(j)
+            log("squat $j: sensor(calibrated) vs markers r=%.3f MAE=%.1f° | MediaPipe vs markers r=%.3f MAE=%.1f° (n=%d)".format(sf.r, sf.mae, cf.r, cf.mae, sf.n))
+        }
+        val pass = f.sensor.values.all { it.r >= 0.85f }
+        log("squat timings: calibration %d ms for %d samples (%.3f ms/sample), stats %d ms, section %d ms -> %s".format(
+            calMs, fed, calMs.toFloat() / fed, fitMs, SystemClock.elapsedRealtime() - t0, if (pass) "PASS (r >= 0.85 both joints)" else "CHECK (r < 0.85)"))
     }
 
     /** Per-finger channels (untared, and tared with the stored zero) for every hand in [f]. */

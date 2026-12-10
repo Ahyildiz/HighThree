@@ -65,6 +65,12 @@ To swap clips, put them in `media/`, run `python web_src/extract_landmarks.py` (
    timeline (warning, retry, save).
 5. Patients › P-07 › Compare two sessions. Use + Patient to add one; the new patient shows "No activity yet".
 6. Track: `sequence.mp4` in a loop with the overlay and the five live glove-channel readings (or all 14 joints).
+7. Home › Wearable demo · Squat (or Track › Leg R › "See it with a real textile sensor"): the recorded textile
+   leg-sleeve squat (`squat/squat.mp4`, face blurred, + `squat/squat.json`). Calibrate: stand upright, then deep
+   squat, each captured automatically after a 1.5 s steady hold; an implausible span warns with Retry deep squat.
+   The live view shows calibrated sensor vs camera (MediaPipe) vs reference markers per joint, with r / MAE over
+   the clip; Save stores it as a "Squat · textile sensors" session. Built by `../web_src/build_squat.py` from the
+   private `squat_src/` folder (not published).
 
 Exercises open "Under development". Settings has the language (EN/TR main labels), Reset calibration and
 Reset demo.
@@ -101,4 +107,4 @@ Range requests, so this does not happen when the site is deployed.
 ## Files
 `index.html`, `styles.css`, `clips.json`, `js/app.js` (screens, navigation, guided logic, storage),
 `js/feed.js` (video + landmark lookup + overlay + capture window), `js/handmath.js` (ported maths),
-`js/autotest.js`, `media/` (clips), `landmarks/` (precomputed MediaPipe output). Tools in `../web_src/`.
+`js/squat.js` (squat data, sensor calibration, video feed), `js/autotest.js`, `media/` (clips), `squat/`, `landmarks/` (precomputed MediaPipe output). Tools in `../web_src/`.

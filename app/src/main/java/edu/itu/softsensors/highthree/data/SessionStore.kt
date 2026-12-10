@@ -38,7 +38,8 @@ data class AngleSeries(
     val values: Map<String, List<Float?>> = emptyMap(),
 )
 
-enum class SessionKind { CALIBRATION, RECORDING }
+/** SQUAT_SENSOR = "Wearable demo · Squat": textile knee/hip sensors calibrated against the camera. */
+enum class SessionKind { CALIBRATION, RECORDING, SQUAT_SENSOR }
 
 @Serializable
 data class Session(
@@ -55,6 +56,8 @@ data class Session(
     val zeroOffsets: Map<String, Float> = emptyMap(),
     /** User's fist raw joint values in effect for this session (hands); empty = defaults. */
     val fistValues: Map<String, Float> = emptyMap(),
+    /** Squat sessions: the two capture points per sensor (knee_stand_pf, knee_stand_deg, knee_squat_pf, ...). */
+    val sensorCalibration: Map<String, Float> = emptyMap(),
 ) {
     val passed get() = captures.count { it.passed }
     val total get() = captures.size

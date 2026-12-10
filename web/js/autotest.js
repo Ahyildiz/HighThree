@@ -32,6 +32,96 @@ async function shot(name) { if (!SHOTS) return; await sleep(400); window.__shot 
 const nextCapture = () => new Promise((res) => document.addEventListener('ht-capture', (e) => res(e.detail), { once: true }));
 const text = (sel) => (q(sel)?.textContent || '').replace(/\s+/g, ' ').trim();
 
+/** Wearable demo · Squat: Home row -> intro -> two automatic captures -> live replay (r, MAE, play/pause, scrub) -> save -> Sessions; warning + retry via a forced implausible stand. */
+async function squatFlow() {
+  const D = internals.Squat.SQ; const ref = D.meta.calibration.reference_run;
+  let t = performance.now();
+  await tap('[data-act="tab"][data-v="home"]'); await waitScreen('home');
+  await tap('[data-test="squat-row"]'); await waitScreen('squatIntro');
+  check(/Textile leg sleeve · 2 sensors · recorded/.test(text('[data-test="squat-device"]')) && /camera angle is the reference/.test(text('[data-test="squat-intro"]')), 'squat intro: description + device card "Textile leg sleeve · 2 sensors · recorded"');
+  log(`squat data: ${D.n} samples, squat.json load ${r1(boot.squatMs)} ms, paper alignment r knee ${D.meta.alignment.r_knee} hip ${D.meta.alignment.r_hip}`);
+  await shot('14_squat_intro');
+  const caps = [];
+  const onCap = (e) => caps.push({ ...e.detail, at: performance.now() });
+  document.addEventListener('ht-squat', onCap);
+  await tap('[data-act="squatStart"]'); await waitScreen('squatCal');
+  const t0 = performance.now();
+  check(/Stand upright/.test(text('[data-test="squat-pose"]')), 'calibrate pose 1: "Stand upright"');
+  await waitFor(() => q('#cam video') && q('#cam video').readyState >= 2, 'squat video ready', 8000);
+  await waitFor(() => document.querySelectorAll('#app .scard').length === 2 && /pF/.test(text('[data-test="pf-knee"]')), 'live pF cards', 4000);
+  check(true, 'live pF reading + steadiness ring for knee and hip sensors');
+  await shot('15_squat_stand');
+  const budget = (12000 / settings.rate) + 8000;
+  await waitFor(() => caps.length >= 1, 'automatic stand capture', budget);
+  check(/Deep squat/.test(text('[data-test="squat-pose"]')) || caps.length >= 2, 'calibrate pose 2: "Deep squat" after the stand capture');
+  await waitFor(() => caps.length >= 2, 'automatic squat capture', budget);
+  await waitScreen('squatLive', 5000);
+  document.removeEventListener('ht-squat', onCap);
+  for (const c of caps) {
+    const r = ref[c.pose];
+    log(`squat capture ${c.pose}: automatic, ${Math.round(c.at - t0)} ms after Start (clip ${(c.cap.tMs / 1000).toFixed(2)} s, ${c.cap.samples} samples) · knee ${c.cap.pf.knee.toFixed(1)} pF -> ${c.cap.deg.knee.toFixed(1)}°, hip ${c.cap.pf.hip.toFixed(1)} pF -> ${c.cap.deg.hip.toFixed(1)}°`);
+    check(Math.abs(c.cap.pf.knee - r.knee_pf) < 2 && Math.abs(c.cap.pf.hip - r.hip_pf) < 2 && Math.abs(c.cap.deg.knee - r.knee_deg) < 1 && Math.abs(c.cap.deg.hip - r.hip_deg) < 1,
+      `${c.pose} capture matches the build's reference run (${r.knee_pf} / ${r.hip_pf} pF)`);
+  }
+  check(caps.length === 2 && caps[0].pose === 'stand' && caps[1].pose === 'squat' && caps[1].state === 'done', 'both captures automatic (no taps), calibration done');
+  log(`flow 6a (squat calibration) ${Math.round(performance.now() - t)} ms`);
+
+  // live / replay
+  t = performance.now();
+  await waitFor(() => q('#cam video') && q('#cam video').readyState >= 2, 'live video ready', 8000);
+  await sleep(600);
+  await shot('16_squat_live');
+  for (const j of ['knee', 'hip']) {
+    const e = q(`[data-test="fit-${j}"]`);
+    const r = Number(e.dataset.r), mae = Number(e.dataset.mae), rc = Number(e.dataset.rcam), mc = Number(e.dataset.maecam);
+    log(`squat ${j}: sensor(calibrated) vs markers r ${r.toFixed(3)} MAE ${mae.toFixed(1)}° | MediaPipe vs markers r ${rc.toFixed(3)} MAE ${mc.toFixed(1)}°`);
+    check(r >= 0.85, `${j}: r(sensor calibrated vs markers) ${r.toFixed(3)} >= 0.85`);
+    check(/°$/.test(text(`[data-test="v-${j}-sensor"]`)) && !!q(`#ch-${j} svg polyline`), `${j}: three numbers + scrolling chart`);
+  }
+  const live = internals.SCREENS.squatLive;
+  const u0 = live.updates, i0 = live.feed.idx, w0 = performance.now();
+  await sleep(2000);
+  const ups = (live.updates - u0) / ((performance.now() - w0) / 1000);
+  log(`squat live: ${ups.toFixed(1)} UI updates/s (sample index ${i0} -> ${live.feed.idx}, driver ${live.feed.driver}${live.feed.stalls ? `, ${live.feed.stalls} stall restarts` : ''})`);
+  check(ups >= 12 * Math.min(1, settings.rate), 'squat live replay updates >= 12/s');
+  await tap('[data-act="squatToggle"]');
+  const ip = live.feed.idx; await sleep(500);
+  check(live.feed.paused && live.feed.idx === ip && /Play/.test(text('#sqPlay')), 'Pause holds the frame');
+  await tap('[data-act="squatToggle"]'); await sleep(700);
+  check(!live.feed.paused && live.feed.idx !== ip, 'Play plays again (comment #18)');
+  const sc = q('[data-test="scrub"]'); sc.value = '600'; sc.dispatchEvent(new Event('input')); sc.dispatchEvent(new Event('change'));
+  await waitFor(() => Math.abs(live.feed.idx - 600) <= 20, 'scrub to sample 600', 4000);
+  check(true, `scrub seeks the replay (index ${live.feed.idx})`);
+  log(`flow 6b (squat live) ${Math.round(performance.now() - t)} ms`);
+
+  // save to a patient -> Sessions
+  t = performance.now();
+  await tap('[data-act="squatSave"]'); await waitScreen('picker');
+  await tap('[data-act="pickPatient"][data-v="P-18"]');
+  await tap('[data-act="confirmPatient"]'); await waitScreen('session');
+  check(text('[data-test="session-patient"]') === 'P-18' && !!q('[data-test="squat-chart"] svg polyline'), 'squat session saved for P-18 with its chart');
+  await shot('17_squat_session');
+  await tap('[data-test="to-sessions"]'); await waitScreen('sessions');
+  const row = text('[data-test="session-row"]');
+  check(/^P-18 · Leg R · Squat · textile sensors/.test(row) && /Textile leg sleeve/.test(row), `Sessions: latest "${row.slice(0, 60)}"`);
+  await tap('[data-test="session-row"]'); await waitScreen('session');
+  const tl = text('[data-test="timeline"]');
+  check(/Squat calibration started/.test(tl) && /Stand upright captured/.test(tl) && /Deep squat captured/.test(tl) && /Saved for P-18/.test(tl), 'squat timeline: start, captures, save');
+  log(`flow 6c (squat save + reopen) ${Math.round(performance.now() - t)} ms`);
+
+  // implausible capture -> warning screen -> Retry deep squat
+  const w = internals.squatForceWarning();
+  check(w.kind === 'warning' && w.bad.length === 1 && w.bad[0].joint === 'knee' && w.bad[0].fraction < 0.5, `implausible span -> warning on the knee sensor (${Math.round((w.bad[0]?.fraction || 0) * 100)}% of expected)`);
+  nav.stack.push({ name: 'squatCal', p: {} }); nav.go('squatWarn'); await waitScreen('squatWarn');   // as reached from the calibrate screen
+  check(/Check the knee sensor/.test(text('[data-test="squat-warn-title"]')), 'warning screen names the knee sensor');
+  await shot('18_squat_warning');
+  await tap('[data-act="squatRetry"]'); await waitScreen('squatCal');
+  check(/Retry deep squat/.test(text('[data-test="squat-pose"]')), 'Retry -> "Retry deep squat" (stand kept)');
+  await tap('[data-act="back"]'); await waitScreen('session');
+  await tap('[data-act="back"]'); await waitScreen('sessions');
+  await tap('[data-act="tab"][data-v="home"]'); await waitScreen('home');
+}
+
 export async function run() {
   try {
     await boot.ready;
@@ -171,7 +261,10 @@ export async function run() {
     check(text('.navbar button.sel') === 'Ayarlar', 'TR toggle switches labels');
     await tap('[data-act="lang"][data-v="EN"]');
 
-    // ---- 6. track: fps over 5 s
+    // ---- 6. wearable demo · squat
+    await squatFlow();
+
+    // ---- 7. track: fps over 5 s
     await tap('[data-act="tab"][data-v="track"]'); await waitScreen('track');
     await waitFor(() => internals.SCREENS.track.feed && internals.SCREENS.track.feed.video.readyState >= 2, 'track video', 8000);
     await sleep(800);
@@ -189,6 +282,11 @@ export async function run() {
     check(vals.length === 5 && vals.every((v) => /°$/.test(v)), 'Track shows 5 live channel readings');
     const mt = mathTimes.slice();
     log(`live maths (all feeds): ${mt.length} frames, ${r1(mt.reduce((a, b) => a + b, 0) / mt.length * 1000)} µs avg, p95 ${r1(pct(mt, 0.95) * 1000)} µs`);
+    // Track › Leg -> the squat demo link
+    await tap('[data-act="trackPart"][data-v="LEG_R"]');
+    await tap('[data-test="squat-link"]'); await waitScreen('squatIntro');
+    check(true, 'Track › Leg R shows "See it with a real textile sensor" -> squat intro');
+    await tap('[data-act="back"]'); await waitScreen('track');
   } catch (e) {
     fails.push(String(e && e.message || e));
     log(`ERROR ${e && e.stack || e}`);

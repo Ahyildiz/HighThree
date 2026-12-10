@@ -163,5 +163,15 @@ h2.title { font-size: 26px; font-weight: 700; letter-spacing: -.5px; margin: 14p
 table.cmp { width: 100%; border-collapse: collapse; font-size: 14px; }
 table.cmp td, table.cmp th { padding: 8px 4px; text-align: left; border-bottom: 1px solid rgba(207,207,207,.5); }
 table.cmp th { font-size: 11px; letter-spacing: .8px; text-transform: uppercase; color: var(--on-surface-var); font-weight: 500; }
+/* wearable demo · squat */
+.cam.squat { aspect-ratio: auto; height: 400px; }
+.cam.squat video { object-fit: contain; }
+.t-sm { font-size: 12px; font-weight: 600; letter-spacing: .2px; }
+.linkrow { color: var(--accent); font-weight: 600; font-size: 14px; cursor: pointer; padding: 4px 0; }
+.sensorcards { display: flex; gap: 10px; }
+.scard { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; background: var(--surface); border: 1px solid rgba(207,207,207,.5); border-radius: 16px; padding: 10px; }
+.sring { width: 46px; height: 46px; flex: none; color: var(--on-surface); }
+.three { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+.scrub { flex: 1; min-width: 0; accent-color: var(--accent); }
 #autotest { position: fixed; right: 8px; bottom: 8px; max-width: 46vw; max-height: 60vh; overflow: auto; background: rgba(17,17,17,.92); color: #d8ffd8; font: 11px/1.4 Consolas, monospace; padding: 10px; border-radius: 10px; z-index: 50; white-space: pre-wrap; margin: 0; }
 #autotest:empty { display: none; }

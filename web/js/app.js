@@ -1,6 +1,7 @@
 // High Three — browser demo of the Android app (same IA, wording, colours). Plain ES modules, no build step.
 import { Cal, FINGERS, JOINTS, channelsOf } from './handmath.js';
 import { Feed, LM, loadLandmarks, channelsFor, settings as feedSettings } from './feed.js';
+import * as Squat from './squat.js';
 
 const Q = new URLSearchParams(location.search);
 export const AUTOTEST = Q.get('autotest') === '1';
@@ -17,7 +18,13 @@ const STR = {
     savedSession: 'Saved session', addPatient: '+ Patient', createPatient: 'Create patient', comparison: 'Compare two sessions',
     language: 'Language', devices: 'Devices', startCalibration: 'Start calibration', activeDevice: 'Active device',
     handCalibration: 'Hand calibration', calOpen: 'Open', calFist: 'Fist', calCustom: 'own', calDefault: 'default', calReset: 'Reset calibration',
-    resetDemo: 'Reset demo', capture: 'Capture' },
+    resetDemo: 'Reset demo', capture: 'Capture',
+    wearableDemoRow: 'Wearable demo — Textile knee & hip sensors', wearableDemoTitle: 'Wearable demo · Squat', seeTextile: 'See it with a real textile sensor',
+    squatIntro: 'Textile capacitive sensors on the knee and hip, recorded during squats; the camera angle is the reference.',
+    legSleeve: 'Textile leg sleeve · 2 sensors · recorded', standUpright: 'Stand upright', deepSquat: 'Deep squat',
+    kneeSensor: 'Knee sensor', hipSensor: 'Hip sensor', knee: 'Knee', hip: 'Hip',
+    sensorCalibrated: 'Sensor (calibrated)', cameraMp: 'Camera (MediaPipe)', referenceMarkers: 'Reference (markers)',
+    play: 'Play', pause: 'Pause', saveSession: 'Save session', retrySquat: 'Retry deep squat', startOver: 'Start over', squatSession: 'Squat · textile sensors' },
   TR: { home: 'Ana sayfa', track: 'Takip', patients: 'Hastalar', sessions: 'Seanslar', settings: 'Ayarlar', back: 'Geri',
     tracking: 'Takip ediliyor', notInView: 'Görüş dışında', exercises: 'Egzersizler', guidedCalibration: 'Rehberli kalibrasyon',
     cameraAccess: 'Kamera erişimi', allowCamera: 'Kameraya izin ver', underDevelopment: 'Geliştirme aşamasında',
@@ -26,7 +33,13 @@ const STR = {
     savedSession: 'Kaydedilen seans', addPatient: '+ Hasta', createPatient: 'Hasta oluştur', comparison: 'İki seansı karşılaştır',
     language: 'Dil', devices: 'Cihazlar', startCalibration: 'Kalibrasyonu başlat', activeDevice: 'Etkin cihaz',
     handCalibration: 'El kalibrasyonu', calOpen: 'Açık', calFist: 'Yumruk', calCustom: 'kişisel', calDefault: 'varsayılan', calReset: 'Kalibrasyonu sıfırla',
-    resetDemo: 'Demoyu sıfırla', capture: 'Yakala' },
+    resetDemo: 'Demoyu sıfırla', capture: 'Yakala',
+    wearableDemoRow: 'Giyilebilir demo — Tekstil diz ve kalça sensörleri', wearableDemoTitle: 'Giyilebilir demo · Çömelme', seeTextile: 'Gerçek bir tekstil sensörle gör',
+    squatIntro: 'Diz ve kalçadaki tekstil kapasitif sensörler, çömelme sırasında kaydedildi; referans kamera açısıdır.',
+    legSleeve: 'Tekstil bacak kılıfı · 2 sensör · kayıt', standUpright: 'Dik dur', deepSquat: 'Derin çömelme',
+    kneeSensor: 'Diz sensörü', hipSensor: 'Kalça sensörü', knee: 'Diz', hip: 'Kalça',
+    sensorCalibrated: 'Sensör (kalibre)', cameraMp: 'Kamera (MediaPipe)', referenceMarkers: 'Referans (işaretçiler)',
+    play: 'Oynat', pause: 'Duraklat', saveSession: 'Seansı kaydet', retrySquat: 'Derin çömelmeyi tekrarla', startOver: 'Baştan başla', squatSession: 'Çömelme · tekstil sensörler' },
 };
 const s = () => STR[store.lang] || STR.EN;
 const FLABEL = { thumb: 'thumb', index: 'index', middle: 'middle', ring: 'ring', pinky: 'little' };   // glove channel names
@@ -81,6 +94,7 @@ export function resetDemo() { try { localStorage.removeItem(KEY); } catch (e) { 
 const userCal = () => Cal.effective(store.cal.open, store.cal.fist);
 const sideName = (side) => (side === 'LEFT' ? 'Left hand' : 'Right hand');
 const partName = (side) => (side === 'LEFT' ? (store.lang === 'TR' ? 'Sol el' : 'Hand L') : (store.lang === 'TR' ? 'Sağ el' : 'Hand R'));
+const legName = () => (store.lang === 'TR' ? 'Sağ bacak' : 'Leg R');   // the squat participant's right side faces the camera
 
 // in-memory (per page load)
 const session = { cameraGranted: false };
@@ -153,7 +167,10 @@ function ringSvg(prog, lbl, sub = '') {
   return `<svg viewBox="0 0 76 76"><circle cx="38" cy="38" r="33" fill="none" stroke="rgba(255,255,255,.27)" stroke-width="7"/><circle cx="38" cy="38" r="33" fill="none" stroke="#FF5A1F" stroke-width="7" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - prog)}"/></svg><div class="lbl">${lbl}${sub ? `<small>${sub}</small>` : ''}</div>`;
 }
 const GREYS = { thumb: '#9a9a9a', index: '#5e5e5e', middle: '#b5b5b5', ring: '#7a7a7a', pinky: '#cfcfcf' };
-function chartSvg(tr, highlight, marks = [], h = 200) {
+/** opt.colors / opt.labels: per-series colour + legend label (default: glove finger greys, accent on highlight). */
+function chartSvg(tr, highlight, marks = [], h = 200, opt = {}) {
+  const colOf = (ch) => opt.colors?.[ch] || (ch === highlight ? '#FF5A1F' : GREYS[ch]);
+  const lblOf = (ch) => opt.labels?.[ch] || cap1(FLABEL[ch]);
   const W = 340, H = h, L = 30, R = 8, T = 10, B = 22;
   const all = Object.values(tr.series).flat().filter(Number.isFinite);
   let lo = Math.min(...all, 0), hi = Math.max(...all, 10);
@@ -165,11 +182,11 @@ function chartSvg(tr, highlight, marks = [], h = 200) {
   for (let k = 0; k <= 3; k++) { const t = t0 + (t1 - t0) * k / 3; g += `<text x="${X(t)}" y="${H - 6}" font-size="9" text-anchor="middle" fill="#5E5E5E">${((t - t0) / 1000).toFixed(1)} s</text>`; }
   const order = Object.keys(tr.series).sort((a, b) => (a === highlight) - (b === highlight));
   for (const ch of order) {
-    const pts = tr.series[ch].map((v, i) => `${X(tr.t[i]).toFixed(1)},${Y(v).toFixed(1)}`).join(' ');
-    g += `<polyline fill="none" stroke="${ch === highlight ? '#FF5A1F' : GREYS[ch]}" stroke-width="${ch === highlight ? 2.6 : 1.4}" points="${pts}"/>`;
+    const pts = tr.series[ch].map((v, i) => (Number.isFinite(v) ? `${X(tr.t[i]).toFixed(1)},${Y(v).toFixed(1)}` : null)).filter(Boolean).join(' ');
+    g += `<polyline fill="none" stroke="${colOf(ch)}" stroke-width="${ch === highlight ? 2.6 : (opt.colors ? 2 : 1.4)}" points="${pts}"/>`;
   }
   for (const m of marks) g += `<line x1="${X(m.t)}" x2="${X(m.t)}" y1="${T}" y2="${H - B}" stroke="${m.color || '#1A1A1A'}" stroke-dasharray="3 3"/><text x="${Math.min(W - R - 2, X(m.t) + 3)}" y="${T + 9}" font-size="10" font-weight="600" fill="${m.color || '#1A1A1A'}" text-anchor="${X(m.t) > W - 60 ? 'end' : 'start'}">${esc(m.label)}</text>`;
-  const legend = `<div class="legend">${Object.keys(tr.series).map((ch) => `<span style="--c:${ch === highlight ? '#FF5A1F' : GREYS[ch]}">${cap1(FLABEL[ch])}</span>`).join('')}</div>`;
+  const legend = `<div class="legend">${Object.keys(tr.series).map((ch) => `<span style="--c:${colOf(ch)}">${esc(lblOf(ch))}</span>`).join('')}</div>`;
   return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="angle trace">${g}</svg>${legend}`;
 }
 
@@ -293,6 +310,7 @@ SCREENS.home = {
       ${card(shortcut(s().devices, d.paired ? 'Textile glove connected' : 'Textile glove · not paired', 'go', 'data-v="devices"') +
         shortcut(s().sessions, 'Saved calibrations and recordings', 'tab', 'data-v="sessions"') +
         shortcut(s().patients, 'P-07 · P-12 · P-18 and added patients', 'tab', 'data-v="patients"') +
+        shortcut(s().wearableDemoRow, s().legSleeve, 'go', 'data-v="squatIntro" data-test="squat-row"') +
         shortcut(s().exercises, s().underDevelopment, 'go', 'data-v="underdev"'))}
     </div>`;
   },
@@ -516,16 +534,18 @@ SCREENS.picker = {
   html(p) {
     const sel = p.sel !== undefined ? p.sel : (p.purpose === 'results' ? (G?.patientId || store.lastPatient) : store.lastPatient);
     p.sel = sel;
-    return backBar(s().changePatient) + `<div class="col">
+    const saving = p.purpose === 'squatSave';
+    return backBar(saving ? s().saveForWhichPatient : s().changePatient) + `<div class="col">
       ${card(radioList(store.patients.map((x) => { const n = store.sessions.filter((y) => y.patientId === x.id).length; return [x.id, x.id + (x.initials ? ` · ${x.initials}` : ''), n ? `${n} session${n === 1 ? '' : 's'}` : 'No sessions yet']; }), sel, 'pickPatient'))}
       <button class="btn text" data-act="go" data-v="addPatient" style="color:var(--accent);text-align:left;width:auto">${s().addPatient}</button>
-      ${btn(sel ? `Select ${sel}` : 'Select a patient', 'confirmPatient', 'primary', sel ? '' : 'disabled')}
+      ${btn(sel ? `${saving ? 'Save for' : 'Select'} ${sel}` : 'Select a patient', 'confirmPatient', 'primary', sel ? '' : 'disabled')}
       ${btn(s().back, 'back', 'secondary')}
     </div>`;
   },
 };
 
 function sessionTitle(ss) {
+  if (ss.kind === 'SQUAT') return `${ss.patientId} · ${legName()} · ${s().squatSession}`;
   const kind = ss.kind === 'CALIBRATION' ? `Calibration ${ss.passed}/${ss.total}` : `${ss.title} ${ss.reps}/${ss.repsTarget}`;
   return `${ss.patientId} · ${partName(ss.side)} · ${kind}`;
 }
@@ -543,6 +563,7 @@ SCREENS.session = {
   html(p) {
     const ss = store.sessions.find((x) => x.id === p.id);
     if (!ss) return backBar('Session') + `<div class="col">${card('Session not found')}</div>`;
+    if (ss.kind === 'SQUAT') return squatSessionHtml(ss, p);
     const cal = ss.kind === 'CALIBRATION';
     return backBar(p.saved ? s().savedSession : 'Session') + `<div class="col">
       ${card(`${eyebrow(cal ? 'Calibration' : ss.title)}<div class="h-md" data-test="session-patient">${esc(ss.patientId)}</div>
@@ -645,7 +666,9 @@ SCREENS.track = {
     return tabHeader(s().track) + `<div class="cam" id="cam"></div>
       <div class="col mt12">
         <div class="statusrow"><span id="tdot">${dot('')}</span><span class="t-md" id="tstate">${partName('RIGHT')} · …</span><span class="b-md" style="margin-left:auto" id="tfps">— fps</span></div>
-        ${chips([['AUTO', 'Auto'], ['HAND_R', partName('RIGHT')], ['HAND_L', partName('LEFT')]], this.part || 'AUTO', 'trackPart')}
+        ${chips([['AUTO', 'Auto'], ['HAND_R', partName('RIGHT')], ['HAND_L', partName('LEFT')], ['LEG_R', legName()]], this.part || 'AUTO', 'trackPart')}
+        ${this.part === 'LEG_R' ? `<div class="linkrow" data-act="go" data-v="squatIntro" data-test="squat-link">${esc(s().seeTextile)} ›</div>
+          <div class="b-md">This demo's camera clip shows a hand; legs are shown with a recorded squat.</div>` : ''}
         <div style="display:flex;align-items:center"><span class="b-md" style="flex:1">All 14 finger joints</span><span class="switch ${this.all ? 'on' : ''}" data-act="trackAll"></span></div>
         <div class="eyebrow">Live angles · ${store.cal.open ? 'own calibration' : 'default calibration'} · glove channels</div>
         <div class="anglegrid" id="agrid"></div>
@@ -663,7 +686,7 @@ SCREENS.track = {
     this.feed = new Feed(el.querySelector('#cam'), CLIPS.track, {
       onFrame: (row) => {
         const now = performance.now(); this.fpsT.push(now); while (this.fpsT.length && now - this.fpsT[0] > 1000) this.fpsT.shift();
-        const sideOk = this.part !== 'HAND_L';
+        const sideOk = this.part !== 'HAND_L' && this.part !== 'LEG_R';
         const inView = !!row && sideOk;
         let vals = {};
         if (inView) { const v = Cal.apply(row.rawValues, cal); vals = this.all ? v : channelsOf(v); }
@@ -671,7 +694,7 @@ SCREENS.track = {
         if (++n % 2) return;
         this.lastFps = this.fpsT.length;
         fpsEl.textContent = `${this.fpsT.length} fps`;
-        st.textContent = `${partName(this.part === 'HAND_L' ? 'LEFT' : 'RIGHT')} · ${inView ? s().tracking : s().notInView}`;
+        st.textContent = `${this.part === 'LEG_R' ? legName() : partName(this.part === 'HAND_L' ? 'LEFT' : 'RIGHT')} · ${inView ? s().tracking : s().notInView}`;
         dotEl.innerHTML = dot(inView ? 'ok' : 'warn');
         grid.innerHTML = ids().map((id) => { const v = vals[id]; const r = this.rom[id]; return `<div class="anglecard"><div class="lbl">${label(id)}</div><div class="val" data-ch="${id}">${f0(v)}</div>${romBar(v, r?.[0], r?.[1], -10, 120)}<div class="b-md">${r ? `ROM ${Math.round(r[0])}–${Math.round(r[1])}° (${Math.round(r[1] - r[0])}°)` : 'ROM —'}</div></div>`; }).join('');
       },
@@ -679,6 +702,204 @@ SCREENS.track = {
   },
   unmount() { this.feed?.destroy(); this.feed = null; },
 };
+
+// ---------------------------------------------------------------- wearable demo · squat (maths in squat.js)
+let SQS = null;   // { cal: SquatCalibrator, startWall, startTime, done }
+const SQ_COLORS = { sensor: '#FF5A1F', camera: '#3D7BFF', ref: '#8E8E8E' };
+const jName = (j) => (j === 'knee' ? s().knee : s().hip);
+const sensorName = (j) => (j === 'knee' ? s().kneeSensor : s().hipSensor);
+const poseName = (p) => (p === 'stand' ? s().standUpright : s().deepSquat);
+function squatStart() { SQS = { cal: new Squat.SquatCalibrator(Squat.SQ.meta.calibration), startWall: Date.now(), startTime: Date.now() }; SQS.cal.start(0); }
+const squatElapsed = () => (SQS ? Date.now() - SQS.startWall : 0);
+function sensorRing(prog, txt) {
+  const C = 2 * Math.PI * 19;
+  return `<svg viewBox="0 0 46 46" class="sring"><circle cx="23" cy="23" r="19" fill="none" stroke="var(--surface-var)" stroke-width="5"/><circle cx="23" cy="23" r="19" fill="none" stroke="${prog > 0.5 ? 'var(--ok)' : 'var(--accent)'}" stroke-width="5" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - prog)}" transform="rotate(-90 23 23)"/><text x="23" y="27" font-size="11" text-anchor="middle" font-weight="600" fill="currentColor">${txt}</text></svg>`;
+}
+function squatWindow(i, j, cal) {
+  const D = Squat.SQ, from = Math.max(0, i - Math.round(6 * D.meta.video.fps)), t = [], se = [], ca = [], re = [];
+  for (let k = from; k <= i; k += 2) { t.push(D.t[k] * 1000); se.push(Number.isFinite(D[`${j}_pf`][k]) ? Squat.calDegrees(cal[j], D[`${j}_pf`][k]) : NaN); ca.push(D[`${j}_deg_mp`][k] ?? NaN); re.push(D[`${j}_deg_video`][k] ?? NaN); }
+  if (t.length < 2) { t.push(t[0] + 33); se.push(se[0]); ca.push(ca[0]); re.push(re[0]); }
+  return { t, series: { sensor: se, camera: ca, ref: re } };
+}
+const sqChartOpt = () => ({ colors: SQ_COLORS, labels: { sensor: s().sensorCalibrated, camera: s().cameraMp, ref: s().referenceMarkers } });
+
+SCREENS.squatIntro = {
+  html() {
+    const m = Squat.SQ.meta;
+    return backBar(s().wearableDemoTitle) + `<div class="col">
+      <div class="b-lg" data-test="squat-intro">${esc(s().squatIntro)}</div>
+      ${card(`${eyebrow('Device')}<div class="h-lg mt4" data-test="squat-device">${esc(s().legSleeve)}</div>
+        <div class="b-md mt4">${esc(s().kneeSensor)} · ${esc(s().hipSensor)} · pF</div>
+        <div class="b-md">${esc(m.participant)} · ${(m.video.frames / m.video.fps).toFixed(0)} s · 6 squats · face blurred</div>
+        <div class="b-md">Sensor ↔ video aligned as in the paper: r knee ${m.alignment.r_knee.toFixed(2)}, hip ${m.alignment.r_hip.toFixed(2)}</div>`)}
+      ${card(`${eyebrow('Steps')}<div class="b-lg mt4">1&nbsp;&nbsp;${esc(s().standUpright)}</div><div class="b-lg mt4">2&nbsp;&nbsp;${esc(s().deepSquat)}</div>
+        <div class="b-lg mt4">3&nbsp;&nbsp;Replay: ${esc(s().sensorCalibrated)} vs ${esc(s().cameraMp)} vs ${esc(s().referenceMarkers)}</div>
+        <div class="b-md mt8">Each pose is captured automatically when both sensors are steady for 1.5 s inside it.</div>`)}
+      ${btn(s().start, 'squatStart')}
+    </div>`;
+  },
+};
+
+SCREENS.squatCal = {
+  html() {
+    const st = SQS.cal.state; const pose = st.pose || 'stand';
+    return backBar('', `<span id="sqStep">${pose === 'stand' ? 1 : 2} / 2</span>`) + `<div style="padding:0 16px">
+        <div class="h-md" data-test="squat-pose" id="sqTitle">${esc(st.retry ? s().retrySquat : poseName(pose))}</div>
+        <div class="mt8" id="sqSteps">${stepsBar(pose === 'stand' ? 1 : 2, 2)}</div></div>
+      <div class="cam squat mt12" id="cam"><div class="cue" id="sqWait" style="display:none"></div><div class="ring" id="ring">${ringSvg(0, '0%')}</div></div>
+      <div class="col mt12">
+        <div class="t-md" id="sqCue"></div>
+        <div class="sensorcards" id="sqCards"></div>
+        <div class="b-md">Ring = steady (pF range over the last 1.5 s vs the allowed range)</div>
+        <div id="sqCaptured"></div>
+        <div class="b-md" id="sqElapsed"></div>
+      </div>`;
+  },
+  mount(el) {
+    const cal = SQS.cal; const D = Squat.SQ;
+    const $ = (id) => el.querySelector(`#${id}`);
+    let shownPose = null; let ended = false;
+    const cue = (p) => (p === 'stand' ? 'Stand still with straight legs. Capture is automatic when both sensors are steady for 1.5 s.' : 'Go down into a deep squat and hold. Capture is automatic when both sensors are steady for 1.5 s.');
+    const ui = (i) => {
+      const st = cal.state;
+      if (st.kind === 'capturing') {
+        if (st.pose !== shownPose) {
+          shownPose = st.pose;
+          $('sqTitle').textContent = st.retry ? s().retrySquat : poseName(st.pose);
+          $('sqStep').textContent = `${st.pose === 'stand' ? 1 : 2} / 2`; $('sqSteps').innerHTML = stepsBar(st.pose === 'stand' ? 1 : 2, 2);
+          $('sqCue').textContent = cue(st.pose);
+        }
+        $('ring').innerHTML = ringSvg(st.holdProgress, `${Math.round(st.holdProgress * 100)}%`, 'hold');
+        const w = $('sqWait'); w.style.display = st.inPose ? 'none' : ''; w.textContent = `Waiting for: ${poseName(st.pose).toLowerCase()}`;
+        $('sqCards').innerHTML = Squat.JOINTS.map((j) => `<div class="scard" data-j="${j}">${sensorRing(st.steadiness[j], Math.round(st.steadiness[j] * 100))}<div><div class="t-sm">${esc(sensorName(j))}</div><div class="h-lg" data-test="pf-${j}">${Number.isFinite(D[`${j}_pf`][i]) ? Math.round(D[`${j}_pf`][i]) : '—'} pF</div><div class="b-md">camera ${f0(D[`${j}_deg_video`][i])}</div></div></div>`).join('');
+      }
+      if (cal.stand) $('sqCaptured').innerHTML = card(`${eyebrow('Captured')}<div class="b-lg ok mt4" data-test="cap-stand">✓&nbsp;&nbsp;${esc(s().standUpright)}: ${Squat.JOINTS.map((j) => `${jName(j)} ${Math.round(cal.stand.pf[j])} pF = ${Math.round(cal.stand.deg[j])}°`).join(' · ')}</div>`);
+      $('sqElapsed').textContent = `Elapsed ${fmtClock(squatElapsed())} · clip ${(i / D.meta.video.fps).toFixed(1)} s`;
+    };
+    const finish = (st) => {
+      if (ended) return; ended = true;
+      this.feed?.pause();
+      if (st.kind === 'done') { toast('✓ Both poses captured'); setTimeout(() => nav.replace('squatLive'), AUTOTEST ? 250 : 800); } else nav.go('squatWarn');
+    };
+    this.feed = new Squat.SquatFeed(el.querySelector('#cam'), {
+      labels: (i) => ({ knee: f0(D.knee_deg_video[i]), hip: f0(D.hip_deg_video[i]) }),
+      onSample: (k) => {
+        if (ended) return false;
+        const before = cal.stand;
+        const st = cal.update(Squat.tMs(k), Squat.pfAt(k), Squat.refAt(k), squatElapsed());
+        if (cal.stand !== before && cal.stand) document.dispatchEvent(new CustomEvent('ht-squat', { detail: { pose: 'stand', cap: cal.stand, wall: squatElapsed() } }));
+        if (st.kind !== 'capturing') {
+          if (cal.squat) document.dispatchEvent(new CustomEvent('ht-squat', { detail: { pose: 'squat', cap: cal.squat, state: st.kind, wall: squatElapsed() } }));
+          finish(st); return false;
+        }
+        return true;
+      },
+      onIndex: (i) => ui(i),
+    });
+    ui(0);
+  },
+  unmount() { this.feed?.destroy(); this.feed = null; },
+};
+
+SCREENS.squatWarn = {
+  html() {
+    const w = SQS.cal.state;
+    if (w.kind !== 'warning') return backBar('') + `<div class="col">${card('No warning')}</div>`;
+    const names = w.bad.map((c) => sensorName(c.joint).toLowerCase()).join(' and ');
+    return backBar('', '2 / 2') + `<div class="col" style="padding:4px 20px">
+      <div class="warnicon">!</div>
+      <div class="h-md" data-test="squat-warn-title">Check the ${esc(names)}</div>
+      <div class="b-lg">The squat − stand difference is only ${w.bad.map((c) => `${Math.round(c.fraction * 100)}%`).join(', ')} of what this sleeve usually shows (at least 50% expected). The stand reading was kept.</div>
+      ${card(`${eyebrow(`Event · ${fmtClock(w.atMs)}`)}${w.checks.map((k) => `<div class="b-md mt4 ${k.plausible ? 'ok' : 'err'}">${k.plausible ? '✓' : '✕'}&nbsp;&nbsp;${esc(sensorName(k.joint))}: ${Math.round(w.stand.pf[k.joint])} → ${Math.round(w.squat.pf[k.joint])} pF (span ${Math.round(k.spanPf)} of ${Math.round(k.expectedPf)} pF expected)</div>`).join('')}`)}
+      ${btn(s().retrySquat, 'squatRetry')}
+      ${btn(s().startOver, 'squatStartOver', 'secondary')}
+    </div>`;
+  },
+};
+
+SCREENS.squatLive = {
+  html() {
+    const st = SQS?.cal.state;
+    if (!st || st.kind !== 'done') return backBar(s().wearableDemoTitle) + `<div class="col">${card('Calibrate first')}</div>`;
+    const F = this.fits = Squat.fits(st.cal); const D = Squat.SQ;
+    return backBar(s().wearableDemoTitle) + `<div class="cam squat" id="cam"></div>
+      <div class="col mt12">
+        <div class="btnrow" style="align-items:center">${btn(`❚❚ ${s().pause}`, 'squatToggle', 'secondary', 'id="sqPlay" style="width:140px;flex:none"')}<input type="range" id="sqScrub" min="0" max="${D.n - 1}" value="0" class="scrub" data-test="scrub"></div>
+        <div class="b-md" id="sqTime"></div>
+        ${Squat.JOINTS.map((j) => card(`${eyebrow(`${jName(j)} flexion`)}
+          <div class="three mt4"><div><div class="t-sm" style="color:${SQ_COLORS.sensor}">${esc(s().sensorCalibrated)}</div><div class="h-md" data-test="v-${j}-sensor" id="v-${j}-sensor">—</div></div>
+            <div><div class="t-sm" style="color:${SQ_COLORS.camera}">${esc(s().cameraMp)}</div><div class="h-md" id="v-${j}-camera">—</div></div>
+            <div><div class="t-sm" style="color:${SQ_COLORS.ref}">${esc(s().referenceMarkers)}</div><div class="h-md" id="v-${j}-ref">—</div></div></div>
+          <div class="mt8" id="ch-${j}"></div>
+          <div class="b-md mt4" data-test="fit-${j}" data-r="${F.sensor[j].r.toFixed(3)}" data-mae="${F.sensor[j].mae.toFixed(2)}" data-rcam="${F.camera[j].r.toFixed(3)}" data-maecam="${F.camera[j].mae.toFixed(2)}">Whole clip vs markers — sensor: r ${F.sensor[j].r.toFixed(2)} · MAE ${Math.round(F.sensor[j].mae)}° | camera: r ${F.camera[j].r.toFixed(2)} · MAE ${Math.round(F.camera[j].mae)}°</div>`)).join('')}
+        ${card(`${eyebrow('Calibration')}${Squat.JOINTS.map((j) => `<div class="b-md mt4">${esc(sensorName(j))}: ${Math.round(st.stand.pf[j])} pF → ${Math.round(st.stand.deg[j])}° · ${Math.round(st.squat.pf[j])} pF → ${Math.round(st.squat.deg[j])}°</div>`).join('')}
+          <div class="b-md mt4">Two-point linear map per sensor, clamped −10…anatomical deep squat + 15°.</div>`)}
+        ${btn(s().saveSession, 'squatSave')}
+        ${btn('Calibrate again', 'squatAgain', 'secondary')}
+      </div>`;
+  },
+  mount(el) {
+    const st = SQS?.cal.state; if (!st || st.kind !== 'done') return;
+    const D = Squat.SQ; const cal = st.cal; const scrub = el.querySelector('#sqScrub'); const tEl = el.querySelector('#sqTime');
+    let k = 0; this.updates = 0;
+    const ui = (i) => {
+      this.updates++;
+      const redraw = (++k % 2 === 1) || this.feed?.paused;   // charts at ~15 Hz, numbers every sample
+      for (const j of Squat.JOINTS) {
+        const pf = D[`${j}_pf`][i];
+        el.querySelector(`#v-${j}-sensor`).textContent = f0(Number.isFinite(pf) ? Squat.calDegrees(cal[j], pf) : NaN);
+        el.querySelector(`#v-${j}-camera`).textContent = f0(D[`${j}_deg_mp`][i]);
+        el.querySelector(`#v-${j}-ref`).textContent = f0(D[`${j}_deg_video`][i]);
+        if (redraw) el.querySelector(`#ch-${j}`).innerHTML = chartSvg(squatWindow(i, j, cal), null, [], 130, sqChartOpt());
+      }
+      if (!this.dragging) scrub.value = String(i);
+      tEl.textContent = `${(i / D.meta.video.fps).toFixed(1)} s / ${(D.n / D.meta.video.fps).toFixed(1)} s · ${D.meta.participant}`;
+    };
+    this.feed = new Squat.SquatFeed(el.querySelector('#cam'), {
+      labels: (i) => { const o = {}; for (const j of Squat.JOINTS) { const pf = D[`${j}_pf`][i]; o[j] = Number.isFinite(pf) ? `${Math.round(Squat.calDegrees(cal[j], pf))}°` : ''; } return o; },
+      onIndex: (i) => ui(i),
+    });
+    scrub.addEventListener('input', () => { this.dragging = true; this.feed.seekFrac(Number(scrub.value) / (D.n - 1)); });
+    scrub.addEventListener('change', () => { this.dragging = false; });
+    ui(0);
+  },
+  unmount() { this.feed?.destroy(); this.feed = null; },
+};
+
+function saveSquat(pid) {
+  const st = SQS.cal.state; const D = Squat.SQ; const F = Squat.fits(st.cal);
+  const idx = []; for (let i = 0; i < D.n; i += 6) idx.push(i);
+  const ser = (j, kind) => idx.map((i) => { const v = kind === 'sensor' ? (Number.isFinite(D[`${j}_pf`][i]) ? Squat.calDegrees(st.cal[j], D[`${j}_pf`][i]) : NaN) : D[`${j}_deg_video`][i]; return Number.isFinite(v) ? Math.round(v * 10) / 10 : null; });
+  const wall = squatElapsed();
+  const events = [...SQS.cal.events,
+    { tMs: wall, type: 'INFO', text: `Whole clip: knee r ${F.sensor.knee.r.toFixed(2)} / MAE ${Math.round(F.sensor.knee.mae)}°, hip r ${F.sensor.hip.r.toFixed(2)} / MAE ${Math.round(F.sensor.hip.mae)}° (sensor vs markers)` },
+    { tMs: wall, type: 'SAVED', text: `Saved for ${pid}` }];
+  const ss = {
+    id: `s-${Date.now()}`, patientId: pid, kind: 'SQUAT', title: s().squatSession, bodyPart: 'LEG_R', device: 'Textile leg sleeve', side: 'RIGHT',
+    startTime: SQS.startTime, durationMs: wall, passed: st.checks.filter((c) => c.plausible).length, total: st.checks.length,
+    captures: Squat.JOINTS.map((j) => ({ ch: j, label: `${j} sensor`, passed: st.checks.find((c) => c.joint === j).plausible, values: { stand: st.stand.deg[j], squat: st.squat.deg[j] }, pf: { stand: st.stand.pf[j], squat: st.squat.pf[j] } })),
+    fits: { knee: { r: F.sensor.knee.r, mae: F.sensor.knee.mae }, hip: { r: F.sensor.hip.r, mae: F.sensor.hip.mae } },
+    series: { t: idx.map((i) => D.t[i] * 1000), series: { knee_sensor: ser('knee', 'sensor'), knee_ref: ser('knee', 'ref'), hip_sensor: ser('hip', 'sensor'), hip_ref: ser('hip', 'ref') } },
+    events: events.map(({ tMs, type, text }) => ({ tMs, type, text })),
+  };
+  store.sessions.push(ss); store.lastPatient = pid; save();
+  return ss;
+}
+
+function squatSessionHtml(ss, p) {
+  const lab = { knee_sensor: `${s().knee} · sensor`, knee_ref: `${s().knee} · markers`, hip_sensor: `${s().hip} · sensor`, hip_ref: `${s().hip} · markers` };
+  const col = { knee_sensor: '#FF5A1F', knee_ref: '#F2A27F', hip_sensor: '#3D7BFF', hip_ref: '#9DB8F5' };
+  const tr = { t: ss.series.t, series: Object.fromEntries(Object.entries(ss.series.series).map(([k, v]) => [k, v.map((x) => (x === null ? NaN : x))])) };
+  return backBar(p.saved ? s().savedSession : 'Session') + `<div class="col">
+    ${card(`${eyebrow(s().squatSession)}<div class="h-md" data-test="session-patient">${esc(ss.patientId)}</div>
+      <div class="b-md">${legName()} · ${esc(ss.device)} · ${fmtDate(ss.startTime)} · ${fmtClock(ss.durationMs)}</div>
+      <div class="h-lg mt8 ${ss.passed === ss.total ? 'ok' : 'acc'}">${ss.passed} of ${ss.total} sensors calibrated</div>`, `data-act="go" data-v="patient" data-id="${ss.patientId}"`)}
+    ${card(`${eyebrow('Sensors')}${ss.captures.map((c) => `<div class="resrow"><span class="mk ${c.passed ? 'ok' : 'err'}">${c.passed ? '✓' : '✕'}</span><div class="grow"><div class="b-lg">${cap1(c.label)}</div><div class="b-md">stand ${Math.round(c.pf.stand)} pF = ${Math.round(c.values.stand)}° · squat ${Math.round(c.pf.squat)} pF = ${Math.round(c.values.squat)}°</div><div class="b-md">r ${ss.fits[c.ch].r.toFixed(2)} · MAE ${Math.round(ss.fits[c.ch].mae)}° vs markers</div></div></div>`).join('')}`)}
+    ${card(`${eyebrow('Angle chart · sensor vs markers')}<div class="mt8" data-test="squat-chart">${chartSvg(tr, null, [], 170, { colors: col, labels: lab })}</div>`)}
+    ${card(`${eyebrow('Timeline')}<div data-test="timeline">${ss.events.map((e) => `<div class="tl"><span class="clk">${fmtClock(e.tMs)}</span>${dot(['RETRY_PASSED', 'SAVED', 'DONE', 'CAPTURED'].includes(e.type) ? 'ok' : ['WARNING', 'SKIPPED'].includes(e.type) ? 'warn' : '')}<span>${esc(e.text)}</span></div>`).join('')}</div>`)}
+    ${p.saved ? btn(`Open ${s().sessions}`, 'tab', 'primary', 'data-v="sessions" data-test="to-sessions"') + btn(s().home, 'tab', 'secondary', 'data-v="home"') : ''}
+  </div>`;
+}
 
 // ---------------------------------------------------------------- actions (event delegation)
 function popToPose(name) { while (nav.stack.length > 1 && nav.top.name !== 'pose') nav.stack.pop(); nav.stack[nav.stack.length - 1] = { name, p: {} }; render(); }
@@ -711,6 +932,10 @@ const ACTIONS = {
     const { purpose, sel } = nav.top.p;
     if (!sel) return;
     store.lastPatient = sel; save();
+    if (purpose === 'squatSave') {
+      const ss = saveSquat(sel); nav.reset('home'); nav.stack.push({ name: 'session', p: { id: ss.id, saved: true } }); render(); toast(`Saved for ${sel}`);
+      return;
+    }
     if (purpose === 'results' && G) G.patientId = sel;
     nav.back();
   },
@@ -731,6 +956,16 @@ const ACTIONS = {
   trackPart: (d) => { SCREENS.track.part = d.v; render(); },
   trackAll: () => { SCREENS.track.all = !SCREENS.track.all; render(); },
   resetRom: () => { SCREENS.track.rom = {}; },
+  // wearable demo · squat
+  squatStart: () => { squatStart(); nav.go('squatCal'); },
+  squatRetry: () => { SQS.cal.retrySquat(squatElapsed()); nav.back(); },
+  squatStartOver: () => { squatStart(); nav.back(); },
+  squatToggle: () => {
+    const f = SCREENS.squatLive.feed; if (!f) return;
+    f.toggle(); const b = root.querySelector('#sqPlay'); if (b) b.textContent = f.paused ? `▶ ${s().play}` : `❚❚ ${s().pause}`;
+  },
+  squatSave: () => nav.go('picker', { purpose: 'squatSave' }),
+  squatAgain: () => { squatStart(); nav.replace('squatCal'); },
 };
 root.addEventListener('click', (e) => {
   const t = e.target.closest('[data-act]');
@@ -749,8 +984,20 @@ boot.ready = (async () => {
   const names = [...new Set([...CLIPS.steps.map((x) => x.clip), ...Object.values(CLIPS.retry).map((x) => x.clip), CLIPS.track, ...(CLIPS.spare || [])])];
   boot.landmarkMs = await loadLandmarks(names);
   boot.clips = names;
+  boot.squatMs = await Squat.loadSquat();
   render();
 })().catch((e) => { root.innerHTML = `<div class="content"><div class="col" style="padding-top:40px"><div class="h-lg err">Could not load the demo data</div><div class="b-md">${esc(e.message)}. Serve the folder over HTTP (python -m http.server) rather than opening the file directly.</div></div></div>`; throw e; });
 
-export const internals = { get G() { return G; }, get store() { return store; }, STEPS, get CLIPS() { return CLIPS; }, SCREENS, ACTIONS, render, LM };
+export const internals = {
+  get G() { return G; }, get store() { return store; }, STEPS, get CLIPS() { return CLIPS; }, SCREENS, ACTIONS, render, LM,
+  get SQS() { return SQS; }, Squat,
+  /** Test hook: a calibration whose stand reading is implausible (knee already near the squat level) -> squat warning. */
+  squatForceWarning() {
+    squatStart();
+    const c = SQS.cal;
+    c.forceStand({ pose: 'stand', tMs: 0, pf: { knee: 420, hip: 66 }, deg: { knee: 21, hip: 12 }, samples: 45 });
+    for (let i = 0; i < Squat.SQ.n && c.state.kind === 'capturing'; i++) c.update(Squat.tMs(i), Squat.pfAt(i), Squat.refAt(i), 0);
+    return c.state;
+  },
+};
 if (AUTOTEST) import('./autotest.js').then((m) => m.run());

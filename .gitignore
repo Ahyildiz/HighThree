@@ -34,3 +34,6 @@ desktop.ini
 # Keep the MediaPipe models and the web demo assets tracked
 !app/src/main/assets/*.task
 !web/**
+
+# private squat recording (raw video, sensor logs, paper) - never publish
+squat_src/

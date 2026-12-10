@@ -89,12 +89,17 @@ fun SessionDetailScreen(id: String, saved: Boolean, onBack: () -> Unit, onPatien
         }
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             HtCard(onClick = { onPatient(ss.patientId) }) {
-                Eyebrow(if (ss.kind == SessionKind.CALIBRATION) "Calibration" else "Recording")
+                Eyebrow(when (ss.kind) { SessionKind.CALIBRATION -> "Calibration"; SessionKind.SQUAT_SENSOR -> s.squatSession; else -> "Recording" })
                 Text(ss.patientId, style = MaterialTheme.typography.headlineMedium)
                 Text(
                     "${if (lang == edu.itu.softsensors.highthree.data.Lang.TR) ss.bodyPart.labelTr else ss.bodyPart.label} · ${fmtDate(ss.startTime)} · ${fmtClock(ss.durationMs)}",
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                if (ss.kind == SessionKind.SQUAT_SENSOR) {
+                    Text(s.legSleeve, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.height(6.dp))
+                    Text("${ss.passed} of ${ss.total} sensors calibrated", style = MaterialTheme.typography.titleLarge, color = if (ss.passed == ss.total) Ok else Accent)
+                }
                 if (ss.kind == SessionKind.CALIBRATION) {
                     Spacer(Modifier.height(6.dp))
                     Text("${ss.passed} of ${ss.total} passed", style = MaterialTheme.typography.titleLarge, color = if (ss.passed == ss.total) Ok else Accent)
@@ -108,6 +113,14 @@ fun SessionDetailScreen(id: String, saved: Boolean, onBack: () -> Unit, onPatien
                         Column(Modifier.weight(1f)) {
                             Text(cap.label.replaceFirstChar { it.uppercase() } + if (cap.retried) "  (retry passed)" else "", style = MaterialTheme.typography.bodyLarge)
                             Text(cap.values.entries.joinToString("  ") { "%s %.0f°".format(it.key, it.value) }, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            if (ss.kind == SessionKind.SQUAT_SENSOR) {
+                                val sc = ss.sensorCalibration
+                                val j = cap.id
+                                if (sc["${j}_stand_pf"] != null) Text(
+                                    "stand %.0f pF · squat %.0f pF".format(sc.getValue("${j}_stand_pf"), sc.getValue("${j}_squat_pf") ),
+                                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                         }
                         if (cap.romMin != null && cap.romMax != null) Text("%.0f–%.0f°".format(cap.romMin, cap.romMax), style = MaterialTheme.typography.labelLarge)
                     }

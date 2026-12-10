@@ -37,6 +37,8 @@ class AppContainer(app: Application) {
     val hub = TrackingHub(engine, settings, scope)
     val jointLog = LiveJointLogger(app, scope).also { hub.jointLog = it }
     val cameraGranted = MutableStateFlow(false)
+    /** Wearable demo · Squat (recorded textile-sensor squat). */
+    val squat = SquatDemo(app, store)
 
     // ---- guided calibration (shared by the guided screens) ----
     var guided: GuidedSession? = null; private set

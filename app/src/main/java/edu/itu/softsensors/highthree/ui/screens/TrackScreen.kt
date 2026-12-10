@@ -3,7 +3,9 @@ package edu.itu.softsensors.highthree.ui.screens
 import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -45,7 +47,7 @@ import edu.itu.softsensors.highthree.vision.AngleSnapshot
 import edu.itu.softsensors.highthree.vision.BodyPart
 
 @Composable
-fun TrackScreen(onGuided: () -> Unit, onRecord: () -> Unit) {
+fun TrackScreen(onGuided: () -> Unit, onRecord: () -> Unit, onWearableDemo: () -> Unit = {}) {
     val c = LocalContainer.current
     val s = LocalStrings.current
     val granted by c.cameraGranted.collectAsStateWithLifecycle()
@@ -93,6 +95,13 @@ fun TrackScreen(onGuided: () -> Unit, onRecord: () -> Unit) {
                 options = BodyPart.SELECTABLE, selected = settings.selectedPart, label = { s.part(it, lang) },
                 onSelect = { p -> c.settings.update { it.copy(selectedPart = p) } },
             )
+            if (settings.selectedPart.isLeg || angles.part?.isLeg == true) {
+                // legs link to the recorded textile-sensor squat
+                Text(
+                    s.seeTextile + " ›", color = Accent, style = MaterialTheme.typography.labelLarge,
+                    modifier = Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp)).clickable(onClick = onWearableDemo).padding(vertical = 6.dp),
+                )
+            }
             if (angles.part?.isHand == true) {
                 val hp = angles.part!!
                 Row(verticalAlignment = Alignment.CenterVertically) {

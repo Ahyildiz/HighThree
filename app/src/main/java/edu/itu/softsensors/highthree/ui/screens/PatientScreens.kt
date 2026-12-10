@@ -168,13 +168,20 @@ fun PatientOverviewScreen(id: String, onBack: () -> Unit, onSession: (String) ->
 }
 
 fun sessionTitle(ss: Session, lang: edu.itu.softsensors.highthree.data.Lang): String {
-    val kind = if (ss.kind == SessionKind.CALIBRATION) "Calibration ${ss.passed}/${ss.total}" else "Recording"
+    val kind = when (ss.kind) {
+        SessionKind.CALIBRATION -> "Calibration ${ss.passed}/${ss.total}"
+        SessionKind.SQUAT_SENSOR -> if (lang == edu.itu.softsensors.highthree.data.Lang.TR) edu.itu.softsensors.highthree.ui.Strings.TR.squatSession else edu.itu.softsensors.highthree.ui.Strings.EN.squatSession
+        SessionKind.RECORDING -> "Recording"
+    }
     val part = if (lang == edu.itu.softsensors.highthree.data.Lang.TR) ss.bodyPart.labelTr else ss.bodyPart.label
     return "${ss.patientId} · $part · $kind"
 }
 
+private val SQUAT_SERIES = mapOf("knee_sensor" to "Knee · sensor", "knee_ref" to "Knee · markers", "hip_sensor" to "Hip · sensor", "hip_ref" to "Hip · markers")
+
 fun labelFor(ss: Session, id: String): String =
-    ss.captures.firstOrNull { it.id == id }?.label?.replaceFirstChar { it.uppercase() }
+    (if (ss.kind == SessionKind.SQUAT_SENSOR) SQUAT_SERIES[id] else null)
+        ?: ss.captures.firstOrNull { it.id == id }?.label?.replaceFirstChar { it.uppercase() }
         ?: ss.bodyPart.joints.firstOrNull { it.id == id }?.label
         ?: id.replaceFirstChar { it.uppercase() }
 

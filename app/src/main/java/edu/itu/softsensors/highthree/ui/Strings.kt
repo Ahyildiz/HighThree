@@ -23,6 +23,21 @@ data class Strings(
     val calOpen: String = "Open", val calFist: String = "Fist",
     val calCustom: String = "own", val calDefault: String = "default", val calReset: String = "Reset",
     val calJointsUsed: String = "joints used",
+    // ---- wearable demo · squat
+    val wearableDemo: String = "Wearable demo",
+    val wearableDemoRow: String = "Wearable demo — Textile knee & hip sensors",
+    val wearableDemoTitle: String = "Wearable demo · Squat",
+    val seeTextile: String = "See it with a real textile sensor",
+    val squatIntro: String = "Textile capacitive sensors on the knee and hip, recorded during squats; the camera angle is the reference.",
+    val legSleeve: String = "Textile leg sleeve · 2 sensors · recorded",
+    val standUpright: String = "Stand upright", val deepSquat: String = "Deep squat",
+    val kneeSensor: String = "Knee sensor", val hipSensor: String = "Hip sensor",
+    val knee: String = "Knee", val hip: String = "Hip",
+    val sensorCalibrated: String = "Sensor (calibrated)", val cameraMp: String = "Camera (MediaPipe)", val referenceMarkers: String = "Reference (markers)",
+    val play: String = "Play", val pause: String = "Pause",
+    val saveSession: String = "Save session", val retrySquat: String = "Retry deep squat", val startOver: String = "Start over",
+    val squatSession: String = "Squat · textile sensors",
+    val steady: String = "steady", val captured: String = "Captured",
 ) {
     fun part(p: BodyPart, lang: Lang) = if (lang == Lang.TR) p.labelTr else p.label
 
@@ -59,6 +74,19 @@ data class Strings(
             handCalibrationHint = "Her el için açık el ve yumruk değerleri. Rehberli kalibrasyon ikisini de alır; Takip'teki Sıfırla açık eli ayarlar.",
             calOpen = "Açık", calFist = "Yumruk", calCustom = "kişisel", calDefault = "varsayılan", calReset = "Sıfırla",
             calJointsUsed = "eklem kullanılıyor",
+            wearableDemo = "Giyilebilir demo",
+            wearableDemoRow = "Giyilebilir demo — Tekstil diz ve kalça sensörleri",
+            wearableDemoTitle = "Giyilebilir demo · Çömelme",
+            seeTextile = "Gerçek bir tekstil sensörle gör",
+            squatIntro = "Diz ve kalçadaki tekstil kapasitif sensörler, çömelme sırasında kaydedildi; referans kamera açısıdır.",
+            legSleeve = "Tekstil bacak kılıfı · 2 sensör · kayıt",
+            standUpright = "Dik dur", deepSquat = "Derin çömelme",
+            kneeSensor = "Diz sensörü", hipSensor = "Kalça sensörü", knee = "Diz", hip = "Kalça",
+            sensorCalibrated = "Sensör (kalibre)", cameraMp = "Kamera (MediaPipe)", referenceMarkers = "Referans (işaretçiler)",
+            play = "Oynat", pause = "Duraklat",
+            saveSession = "Seansı kaydet", retrySquat = "Derin çömelmeyi tekrarla", startOver = "Baştan başla",
+            squatSession = "Çömelme · tekstil sensörler",
+            steady = "sabit", captured = "Alındı",
         )
         fun of(lang: Lang) = if (lang == Lang.TR) TR else EN
     }
